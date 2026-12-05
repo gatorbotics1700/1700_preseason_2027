@@ -53,8 +53,13 @@ def find_compile_errors(log_text):
     errors = []
     for line in log_text.splitlines():
         match = re.match(r"^(?:.*?/)?(src/[^:\s]+\.java):(\d+): error: (.*)$", line.strip())
-        if match:
-            errors.append({"path": match.group(1), "line": int(match.group(2)), "message": match.group(3)})
+        if not match:
+            continue
+        error = {"path": match.group(1), "line": int(match.group(2)), "message": match.group(3)}
+        # Gradle prints each error twice (once as it happens, once in its
+        # closing summary), so skip one we already have.
+        if error not in errors:
+            errors.append(error)
     return errors[:MAX_ITEMS]
 
 

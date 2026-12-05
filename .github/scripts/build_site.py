@@ -521,7 +521,7 @@ def test_row(entry, test):
 
 def tests_could_not_run_row(entry):
     """The row shown when Test Code failed, but not because a test failed."""
-    detail = "<p>No test failed, but the tests could not run. Usually the test code does not compile.</p>"
+    detail = "<p>No test failed, but the tests could not run. Usually the code does not compile.</p>"
     if entry["test_compile_errors"]:
         detail += "<p>Errors:</p>" + compile_errors_html(entry, entry["test_compile_errors"])
     else:
