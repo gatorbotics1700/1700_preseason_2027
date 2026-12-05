@@ -29,7 +29,7 @@ Use it for every new mechanism, and for the mentors' "final good" versions that 
 - [ ] Conversions are tested: units, gear ratios, encoder to angle, speed to flywheel speed (round trip). [test]
 - [ ] Each alert is tested by feeding in a fake bad input. [test]
 - [ ] For position mechanisms, a test that nothing is commanded before homing. [test]
-- [ ] The tests run in CI. (The repo has no CI yet, so run WPILib: Test Robot Code before every review. Tests are not turned on in main's build.gradle yet; see "Tests" in CLAUDE.md.) Aim for the checks that would hurt if wrong, not a coverage number.
+- [ ] The tests run in CI. (GitHub runs them on every pull request; run WPILib: Test Robot Code yourself first, because building alone does not run them. See "Tests" in CLAUDE.md.) Aim for the checks that would hurt if wrong, not a coverage number.
 - [ ] Tests use the sim IO: a fresh IO and subsystem per test, call periodic() directly, count loops, and never sleep. The intake's 19 tests run in about 0.06 s. [test]
 - [ ] Expected numbers are typed in the test, not read from constants, so an accidental change fails a test. [test]
 - [ ] Each new test was proven by breaking the code on purpose once and watching it fail. [checklist]

@@ -21,7 +21,7 @@
       "type": "shell",
       "command": "./gradlew",
       "windows": { "command": ".\\gradlew.bat" },
-      "args": ["build", "--offline"],
+      "args": ["test", "--offline"],
       "group": "test",
       "problemMatcher": []
     },

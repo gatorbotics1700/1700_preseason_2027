@@ -1,0 +1,271 @@
+# CI: checks the code on GitHub, and publishes the team website.
+#
+# It runs two jobs, named after what you run on your computer:
+#   1. Build Code: is the code formatted the way Spotless wants, and does it compile?
+#   2. Test Code:  do the tests pass?
+#
+# Then, for commits on main, it publishes the team website (GitHub Pages):
+#   - every file in the docs/ folder, as a web page
+#   - the checks dashboard, at <website>/ci/
+#
+# Where to look:
+#   - The dashboard: the address in SITE_URL below, plus /ci/
+#   - The "Actions" tab on GitHub. Click a run to see its summary page.
+
+name: CI
+
+# ---------------------------------------------------------------------------
+# When CI runs:
+#   - every commit that lands on main
+#   - every pull request into main (so problems show up before merging)
+#   - by hand, with the "Run workflow" button on the Actions tab
+# ---------------------------------------------------------------------------
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  # The address of the team website. GitHub shows it in Settings > Pages.
+  SITE_URL: https://gatorbotics1700.github.io/1700_preseason_2027
+  # The commit being checked. Links to code on the summary page and the
+  # dashboard point at this exact version. (On a pull request, GitHub tests a
+  # trial merge with main, so we name the pull request's own newest commit.)
+  COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+# If you push again to a pull request while CI is still running on it, stop the
+# old run. Runs on main are never stopped, so every commit on main is checked.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# CI may read the code. Only the "Publish website" job gets more than that.
+permissions:
+  contents: read
+
+jobs:
+  # The two jobs are named after the two things you run on your computer:
+  # "WPILib: Build Robot Code" and "WPILib: Test Robot Code".
+
+  build:
+    name: Build Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The result of each check, passed on to the dashboard.
+    outputs:
+      format: ${{ steps.format.outcome }}
+      compile: ${{ steps.compile.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # On your computer, building fixes the spacing for you. Here it only
+      # looks (spotlessCheck does not change any file), so that spacing fixes
+      # get committed and do not show up later as changes nobody made.
+      #
+      # "| tee <file>" also saves what Gradle prints into a file, so the
+      # summary step below can read it. "set -o pipefail" keeps the step
+      # failing when Gradle fails, even though tee itself succeeded.
+      - name: Check formatting
+        id: format
+        run: |
+          set -o pipefail
+          mkdir -p build/ci
+          ./gradlew spotlessCheck 2>&1 | tee build/ci/format.log
+
+      # Runs even when the formatting check failed, so one run shows both.
+      # Building does not run the tests (see the rule next to "test {" in
+      # build.gradle). The Test Code job runs them.
+      - name: Compile the code
+        id: compile
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          mkdir -p build/ci
+          ./gradlew build 2>&1 | tee build/ci/compile.log
+
+      # Picks the badly formatted files and the compile errors out of the two
+      # saved files, and writes the Build Code section of the run's summary
+      # page. Also saves them for the dashboard.
+      - name: Summarize the build results
+        if: ${{ !cancelled() }}
+        env:
+          FORMAT_RESULT: ${{ steps.format.outcome }}
+          COMPILE_RESULT: ${{ steps.compile.outcome }}
+        run: python3 .github/scripts/build_summary.py build/ci/format.log build/ci/compile.log build/ci/build.json
+
+      - name: Save the build results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-results
+          path: build/ci/build.json
+
+  test:
+    name: Test Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # Runs the tests.
+      - name: Run the tests
+        run: |
+          set -o pipefail
+          mkdir -p build/ci
+          ./gradlew test 2>&1 | tee build/ci/test.log
+
+      # Writes the Test Code section of the run's summary page (failed tests
+      # first, with links to the code), and saves the list of tests for the
+      # dashboard. Runs even when a test failed.
+      - name: Summarize the test results
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/test_summary.py build/test-results/test build/ci/tests.json build/ci/test.log
+
+      # Hands the test list and Gradle's own test report (a small website) to
+      # the website jobs below. Also a download on the run's summary page.
+      - name: Save the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: |
+            build/ci/tests.json
+            build/reports/tests/test
+
+  # On main: builds the website and publishes it.
+  publish:
+    name: Publish website
+    needs: [build, test]
+    # Runs even when a check failed, so the dashboard can show the failure.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One publish at a time. Each one reads the dashboard history from the
+    # live site and adds to it, so two at once would lose a result.
+    concurrency:
+      group: publish-website
+      cancel-in-progress: false
+    # Publishing to GitHub Pages needs these two permissions.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Downloads everything the two jobs saved, one folder per job.
+      # If a job was so broken that it saved nothing, carry on anyway.
+      - name: Get the build and test results
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: results
+
+      - name: Build the website
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          FORMAT_RESULT: ${{ needs.build.outputs.format }}
+          COMPILE_RESULT: ${{ needs.build.outputs.compile }}
+          TEST_RESULT: ${{ needs.test.result }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT_TITLE: ${{ github.event.head_commit.message }}
+          COMMIT_TIME: ${{ github.event.head_commit.timestamp }}
+        run: >
+          python3 .github/scripts/build_site.py
+          --docs docs
+          --build results/build-results/build.json
+          --tests results/test-results/ci/tests.json
+          --gradle-report results/test-results/reports/tests/test
+          --out _site
+          --will-publish
+
+      - name: Upload the website
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+      - name: Publish the website
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      # Adds its own section to the run's summary page.
+      - name: Link to the dashboard
+        run: |
+          {
+            echo "## Team dashboard"
+            echo ""
+            echo "The dashboard now shows this commit: $SITE_URL/ci/"
+            echo ""
+            echo "Gatorbotics Code Home (all team pages): $SITE_URL/"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # On pull requests: builds the same website, but only as a download, so you
+  # can look at it before merging. Nothing is published.
+  preview:
+    name: Website preview
+    needs: [build, test]
+    if: ${{ !cancelled() && (github.ref != 'refs/heads/main' || github.event_name == 'pull_request') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get the build and test results
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: results
+
+      - name: Build the website
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          FORMAT_RESULT: ${{ needs.build.outputs.format }}
+          COMPILE_RESULT: ${{ needs.build.outputs.compile }}
+          TEST_RESULT: ${{ needs.test.result }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT_TITLE: ${{ github.event.pull_request.title || github.event.head_commit.message }}
+        run: >
+          python3 .github/scripts/build_site.py
+          --docs docs
+          --build results/build-results/build.json
+          --tests results/test-results/ci/tests.json
+          --gradle-report results/test-results/reports/tests/test
+          --out _site
+
+      # To look at it: download "website-preview" from the run's summary
+      # page, unzip it, and open index.html.
+      - name: Save the website preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-preview
+          path: _site
+
+      # Adds its own section to the run's summary page.
+      - name: Link to the dashboard
+        run: |
+          {
+            echo "## Team dashboard"
+            echo ""
+            echo "The team dashboard shows the results on \`main\`: $SITE_URL/ci/"
+            echo ""
+            echo "It does not show this run, because only \`main\` is published."
+            echo "To see this run as a dashboard, download \`website-preview\` under"
+            echo "**Artifacts** at the bottom of this page, unzip it, and open \`ci/index.html\`."
+          } >> "$GITHUB_STEP_SUMMARY"
