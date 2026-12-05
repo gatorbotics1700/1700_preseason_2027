@@ -66,31 +66,39 @@ jobs:
       # On your computer, building fixes the spacing for you. Here it only
       # looks (spotlessCheck does not change any file), so that spacing fixes
       # get committed and do not show up later as changes nobody made.
+      #
+      # "| tee <file>" also saves what Gradle prints into a file, so the
+      # summary step below can read it. "set -o pipefail" keeps the step
+      # failing when Gradle fails, even though tee itself succeeded.
       - name: Check formatting
         id: format
-        run: ./gradlew spotlessCheck
-
-      - name: Explain how to fix formatting
-        if: ${{ failure() && steps.format.outcome == 'failure' }}
         run: |
-          {
-            echo "## Formatting check failed"
-            echo ""
-            echo "Some files are not formatted the way the team's formatter (Spotless) wants."
-            echo ""
-            echo "**How to fix:** build the code once on your computer"
-            echo "(\`WPILib: Build Robot Code\`). The build fixes the spacing for you."
-            echo "Then commit the files that changed and push again."
-            echo ""
-            echo "The list of files is in the log of the \"Check formatting\" step."
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          mkdir -p build/ci
+          ./gradlew spotlessCheck 2>&1 | tee build/ci/format.log
 
       # Runs even when the formatting check failed, so one run shows both.
       # "-x test" leaves the tests out. The Test Code job runs them.
       - name: Compile the code
         id: compile
         if: ${{ !cancelled() }}
-        run: ./gradlew build -x test
+        run: |
+          set -o pipefail
+          mkdir -p build/ci
+          ./gradlew build -x test 2>&1 | tee build/ci/compile.log
+
+      # Picks the badly formatted files and the compile errors out of the two
+      # saved files, for the run's summary page and for the dashboard.
+      - name: Summarize the build results
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/build_summary.py build/ci/format.log build/ci/compile.log build/ci/build.json
+
+      - name: Save the build results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-results
+          path: build/ci/build.json
 
   test:
     name: Test Code
@@ -106,7 +114,10 @@ jobs:
 
       # Runs the tests (where tests are turned on in build.gradle).
       - name: Run the tests
-        run: ./gradlew test
+        run: |
+          set -o pipefail
+          mkdir -p build/ci
+          ./gradlew test 2>&1 | tee build/ci/test.log
 
       # Puts a pass/fail table on the run's summary page, and writes the list
       # of tests to a file for the dashboard. Runs even when a test failed.
@@ -114,7 +125,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           DASHBOARD_URL: ${{ env.SITE_URL }}/ci/
-        run: python3 .github/scripts/test_summary.py build/test-results/test build/ci/tests.json
+        run: python3 .github/scripts/test_summary.py build/test-results/test build/ci/tests.json build/ci/test.log
 
       # Hands the test list and Gradle's own test report (a small website) to
       # the website jobs below. Also a download on the run's summary page.
@@ -151,13 +162,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # If the build was so broken that nothing was saved, carry on anyway.
-      - name: Get the test results
+      # Downloads everything the two jobs saved, one folder per job.
+      # If a job was so broken that it saved nothing, carry on anyway.
+      - name: Get the build and test results
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-results
-          path: test-results
+          path: results
 
       - name: Build the website
         env:
@@ -172,8 +183,9 @@ jobs:
         run: >
           python3 .github/scripts/build_site.py
           --docs docs
-          --tests test-results/ci/tests.json
-          --gradle-report test-results/reports/tests/test
+          --build results/build-results/build.json
+          --tests results/test-results/ci/tests.json
+          --gradle-report results/test-results/reports/tests/test
           --out _site
           --will-publish
 
@@ -201,12 +213,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Get the test results
+      - name: Get the build and test results
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-results
-          path: test-results
+          path: results
 
       - name: Build the website
         env:
@@ -220,8 +231,9 @@ jobs:
         run: >
           python3 .github/scripts/build_site.py
           --docs docs
-          --tests test-results/ci/tests.json
-          --gradle-report test-results/reports/tests/test
+          --build results/build-results/build.json
+          --tests results/test-results/ci/tests.json
+          --gradle-report results/test-results/reports/tests/test
           --out _site
 
       # To look at it: download "website-preview" from the run's summary

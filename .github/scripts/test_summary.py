@@ -9,6 +9,9 @@ How to run it by hand, from the top folder of the repo:
 
     python3 .github/scripts/test_summary.py build/test-results/test build/ci/tests.json
 
+A third argument is optional: a file with what Gradle printed. If the test
+code did not compile, the compile errors are read from it.
+
 This script never fails the build. The Gradle step already does that when a
 test fails. This one only reports.
 """
@@ -16,13 +19,19 @@ test fails. This one only reports.
 import glob
 import json
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
+
+from build_summary import find_compile_errors, read_text
 
 # Long error text is cut to this many characters, so one huge error cannot
 # fill the whole page.
 MAX_MESSAGE_CHARS = 500
 MAX_DETAILS_CHARS = 4000
+
+# Where the team's Java files live. Test files are looked for first.
+SOURCE_FOLDERS = ["src/test/java", "src/main/java"]
 
 
 def shorten(text, max_chars):
@@ -33,15 +42,80 @@ def shorten(text, max_chars):
     return text[:max_chars] + "\n... (cut here, the full text is in the run log)"
 
 
+def source_path(class_name, file_name=""):
+    """Finds the Java file of a class. Returns "" if it is not one of the team's files.
+
+    frc.robot.subsystems.mech.IntakeRollerTest
+      -> src/test/java/frc/robot/subsystems/mech/IntakeRollerTest.java
+    """
+    # A class written inside another class is named Outer$Inner. It lives in Outer's file.
+    parts = class_name.split("$")[0].split(".")
+    file_name = file_name or parts[-1] + ".java"
+    for folder in SOURCE_FOLDERS:
+        path = "/".join([folder] + parts[:-1] + [file_name])
+        if os.path.isfile(path):
+            return path
+    return ""
+
+
+def method_line(path, test_name):
+    """Finds the line where a test method starts. Returns 0 if it cannot tell."""
+    method_name = test_name.split("(")[0]
+    if not path or not re.fullmatch(r"\w+", method_name):
+        return 0
+    with open(path, encoding="utf-8", errors="replace") as java_file:
+        for number, line in enumerate(java_file, start=1):
+            if re.search(r"\b%s\s*\(" % method_name, line):
+                return number
+    return 0
+
+
+def suspect_links(error_text, test_class):
+    """Picks the lines of the team's code that an error points at.
+
+    A Java error lists the methods that were running, newest first, like
+      at frc.robot.subsystems.mech.IntakeSubsystem.periodic(IntakeSubsystem.java:88)
+    The first one in the team's code is where it went wrong. The first one in
+    the test's own class is the line of the test that led there.
+    """
+    where_it_failed = None
+    in_the_test = None
+    for line in (error_text or "").splitlines():
+        match = re.match(r"^\s*at (?:[\w.@-]*/+)?([\w.$]+)\.[\w$<>]+\(([\w$]+\.java):(\d+)\)", line)
+        if not match:
+            continue
+        class_name, file_name, line_number = match.group(1), match.group(2), int(match.group(3))
+        path = source_path(class_name, file_name)
+        if not path:
+            continue
+        link = {"path": path, "line": line_number}
+        if where_it_failed is None:
+            where_it_failed = dict(link, label="Where it failed")
+        if in_the_test is None and class_name.split("$")[0] == test_class.split("$")[0]:
+            in_the_test = dict(link, label="The line of the test")
+    links = []
+    if where_it_failed:
+        links.append(where_it_failed)
+    if in_the_test and (in_the_test["path"], in_the_test["line"]) != (links[0]["path"], links[0]["line"]):
+        links.append(in_the_test)
+    return links
+
+
 def read_test_case(case):
     """Turns one <testcase> from Gradle's XML into a plain dictionary."""
+    class_name = case.get("classname", "")
+    path = source_path(class_name)
     test = {
-        "class": case.get("classname", ""),
+        "class": class_name,
         "name": case.get("name", ""),
         "seconds": float(case.get("time", "0") or 0),
         "status": "passed",
         "message": "",
         "details": "",
+        # The test's own file and line, and for a failure the suspected lines.
+        "path": path,
+        "line": method_line(path, case.get("name", "")),
+        "links": [],
     }
     # A failed assert is a <failure>. A crash (an exception) is an <error>.
     problem = case.find("failure")
@@ -51,6 +125,7 @@ def read_test_case(case):
         test["status"] = "failed"
         test["message"] = shorten(problem.get("message"), MAX_MESSAGE_CHARS)
         test["details"] = shorten(problem.text, MAX_DETAILS_CHARS)
+        test["links"] = suspect_links(problem.text, class_name)
     elif case.find("skipped") is not None:
         test["status"] = "skipped"
     return test
@@ -89,7 +164,7 @@ def markdown_cell(text):
     return (text or "").replace("|", "\\|").replace("\n", " ").replace("\r", " ")
 
 
-def write_github_summary(tests, counts, unreadable_files, dashboard_url):
+def write_github_summary(tests, counts, compile_errors, unreadable_files, dashboard_url):
     """Writes the table shown on the run's summary page on GitHub."""
     lines = ["## Test results", ""]
     if counts["total"] == 0:
@@ -107,6 +182,11 @@ def write_github_summary(tests, counts, unreadable_files, dashboard_url):
         for test in failed_tests:
             name = "%s: %s" % (short_class_name(test["class"]), test["name"])
             lines.append("| %s | %s |" % (markdown_cell(name), markdown_cell(test["message"])))
+
+    if compile_errors:
+        lines += ["", "### The test code does not compile", ""]
+        for error in compile_errors:
+            lines.append("- `%s` line %d: %s" % (error["path"], error["line"], error["message"]))
 
     if unreadable_files:
         lines += ["", "Could not read these result files: " + ", ".join(unreadable_files)]
@@ -128,14 +208,17 @@ def main():
     results_folder = sys.argv[1]
     output_path = sys.argv[2]
 
+    gradle_log_path = sys.argv[3] if len(sys.argv) > 3 else ""
+
     tests, unreadable_files = read_all_tests(results_folder)
     counts = count_tests(tests)
+    compile_errors = find_compile_errors(read_text(gradle_log_path))
 
     os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as output_file:
-        json.dump({"counts": counts, "tests": tests}, output_file, indent=1)
+        json.dump({"counts": counts, "tests": tests, "compile_errors": compile_errors}, output_file, indent=1)
 
-    write_github_summary(tests, counts, unreadable_files, os.environ.get("DASHBOARD_URL", ""))
+    write_github_summary(tests, counts, compile_errors, unreadable_files, os.environ.get("DASHBOARD_URL", ""))
 
 
 main()

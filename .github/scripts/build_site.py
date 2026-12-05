@@ -96,14 +96,6 @@ p { margin: 0; }
   border-radius: 8px; font-size: 14px; font-weight: 600; background: var(--card);
 }
 .button:hover { text-decoration: none; border-color: var(--link); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
-.tile { padding: 16px 20px; display: block; color: var(--text); }
-.tile:hover { text-decoration: none; border-color: var(--link); }
-.tile .label { font-size: 13px; color: var(--muted); }
-.tile .value { font-size: 20px; font-weight: 600; margin-top: 2px; }
-.tile .value.ok { color: var(--ok); }
-.tile .value.bad { color: var(--bad); }
-.tile .value.warn { color: var(--warn); }
 .pill {
   display: inline-block; padding: 1px 10px; border-radius: 999px;
   font-size: 13px; font-weight: 600; white-space: nowrap;
@@ -111,23 +103,25 @@ p { margin: 0; }
 .pill.ok { color: var(--ok); background: var(--ok-bg); }
 .pill.bad { color: var(--bad); background: var(--bad-bg); }
 .pill.warn { color: var(--warn); background: var(--warn-bg); }
-.problem { margin-top: 12px; border-left: 4px solid var(--bad); }
-.problem p { margin-top: 6px; }
-.problem .where { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--bad); text-transform: uppercase; letter-spacing: 0.04em; }
 .section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 40px 0 12px; }
 .section-head h2 { margin: 0; }
 .section-head + p { margin: -4px 0 12px; }
 h2.spaced { margin-top: 40px; }
 .pill.big { font-size: 15px; padding: 4px 14px; }
-details.test-class { margin: 0; border-bottom: 1px solid var(--line); }
-details.test-class:last-child { border-bottom: none; }
-details.test-class summary { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 12px 14px; color: var(--text); }
-details.test-class summary::before { content: "▸"; color: var(--muted); width: 12px; }
-details.test-class[open] summary::before { content: "▾"; }
-details.test-class summary::-webkit-details-marker { display: none; }
-details.test-class table { border-top: 1px solid var(--line); background: var(--bg); }
-details.test-class td:first-child { padding-left: 38px; width: 140px; }
-details.test-class td:last-child { width: 90px; text-align: right; }
+details.row { margin: 0; border-bottom: 1px solid var(--line); }
+details.row:last-child { border-bottom: none; }
+details.row > summary { display: flex; gap: 12px; align-items: center; padding: 11px 14px; color: var(--text); }
+details.row > summary::-webkit-details-marker { display: none; }
+details.row > summary::before { content: "▸"; color: var(--muted); width: 10px; }
+details.row[open] > summary::before { content: "▾"; }
+details.row > summary:hover { background: var(--bg); }
+details.row .pill { min-width: 72px; text-align: center; }
+details.row .name { flex: 1; overflow-wrap: anywhere; }
+details.row .side { white-space: nowrap; font-size: 13px; }
+details.row .detail { padding: 0 16px 16px 36px; font-size: 14px; }
+details.row .detail p { margin-top: 8px; }
+details.row .detail ul { margin: 6px 0 0; padding-left: 20px; }
+details.row .detail li { margin-top: 4px; }
 code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
 code { background: var(--code-bg); padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
 pre {
@@ -257,7 +251,15 @@ def current_time_iso():
     return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
 
 
-def make_entry(tests):
+def load_build_details(build_path):
+    """Reads build.json (written by build_summary.py). A missing file means no details."""
+    if not build_path or not os.path.isfile(build_path):
+        return {}
+    with open(build_path, encoding="utf-8") as build_file:
+        return json.load(build_file)
+
+
+def make_entry(tests, build_details):
     """Collects everything the dashboard shows about this run into one dictionary."""
     repo_url = env("GITHUB_SERVER_URL", "https://github.com") + "/" + env("GITHUB_REPOSITORY", "local/repo")
     run_id = int(env("GITHUB_RUN_ID", "0"))
@@ -280,8 +282,12 @@ def make_entry(tests):
         "format": env("FORMAT_RESULT", "skipped"),
         "compile": env("COMPILE_RESULT", "skipped"),
         "test": env("TEST_RESULT", "skipped"),
+        "repo_url": repo_url,
         "counts": tests["counts"],
         "failures": failures,
+        "format_files": build_details.get("format_files", []),
+        "compile_errors": build_details.get("compile_errors", []),
+        "test_compile_errors": tests.get("compile_errors", []),
     }
 
 
@@ -393,85 +399,41 @@ def hero_html(entry, has_gradle_report):
     )
 
 
-def tile_html(label, value, color, note, link):
-    """One of the two small boxes under the big box. Clicking it jumps to its section."""
+def code_link(entry, path, line):
+    """A link to one line of a file on GitHub, as it was in this commit."""
+    url = "%s/blob/%s/%s" % (entry["repo_url"], entry["sha"], path)
+    text = os.path.basename(path)
+    if line:
+        url += "#L%d" % line
+        text += ", line %d" % line
+    return '<a href="%s">%s</a>' % (esc(url), esc(text))
+
+
+def log_hint(entry, job_name, step_name):
+    """Tells the reader where to find the full log of one step on GitHub."""
     return (
-        '<a class="card tile" href="%s"><div class="label">%s</div>'
-        '<div class="value %s">%s</div><div class="muted small">%s</div></a>'
-        % (link, esc(label), color, esc(value), esc(note))
+        'Open <a href="%s">the run on GitHub</a>, click <strong>%s</strong>, '
+        "and read the end of the <strong>%s</strong> step." % (esc(entry["run_url"]), job_name, step_name)
     )
 
 
-def tiles_html(entry):
-    """Two small boxes: the status of Build Code and the status of Test Code."""
-    build_label, build_color = RESULT_LABELS.get(entry["build"], ("Unknown", "warn"))
-    tests_label, tests_color = test_label(entry)
-    return '<div class="tiles">%s%s</div>' % (
-        tile_html("Build Code", build_label, build_color, "Formatting, and does it compile?", "#build"),
-        tile_html("Test Code", tests_label, tests_color, counts_text(entry["counts"]), "#test"),
+def row_html(label, color, name_html, side_text, detail_html):
+    """One line in a list. Clicking it opens the details underneath."""
+    return (
+        '<details class="row"><summary><span class="pill %s">%s</span>'
+        '<span class="name">%s</span><span class="side muted">%s</span></summary>'
+        '<div class="detail">%s</div></details>' % (color, esc(label), name_html, esc(side_text), detail_html)
     )
 
 
-def problem_card(group, heading, paragraphs, details="", error_message=""):
-    """One box in the "Needs fixing" list. group is "Build Code" or "Test Code"."""
-    text = "".join("<p>%s</p>" % paragraph for paragraph in paragraphs)
-    if error_message:
-        text += "<pre>%s</pre>" % esc(error_message)
-    if details:
-        text += "<details><summary>Show the full error</summary><pre>%s</pre></details>" % esc(details)
-    return '<div class="card problem"><p class="where">%s</p><h3>%s</h3>%s</div>' % (
-        esc(group),
-        esc(heading),
-        text,
-    )
+def rows_card(rows):
+    """Puts rows in one box: failed first, then skipped, then passed.
 
-
-def build_problem_cards(entry):
-    """The "Needs fixing" boxes for Build Code."""
-    cards = []
-    log_hint = (
-        'Open <a href="%s">the run on GitHub</a>, click <strong>Build Code</strong>, '
-        "and read the end of the <strong>%%s</strong> step." % esc(entry["run_url"])
-    )
-    if entry["format"] == "failure":
-        how_to_fix = (
-            "<strong>How to fix:</strong> run <code>WPILib: Build Robot Code</code> on your computer. "
-            "It fixes the spacing for you. Then commit the files that changed and push again."
-        )
-        explanation = "Some files are not spaced the way the team's formatter (Spotless) wants."
-        cards.append(problem_card("Build Code", "Formatting", [explanation, how_to_fix]))
-    if entry["compile"] == "failure":
-        explanation = "The code has a mistake that Java cannot read past (a compile error)."
-        cards.append(problem_card("Build Code", "Compiles", [explanation, log_hint % "Compile the code"]))
-    if entry["build"] == "failure" and not cards:
-        explanation = "Build Code stopped before its checks could run."
-        cards.append(problem_card("Build Code", "Could not start", [explanation, log_hint % "last"]))
-    return cards
-
-
-def test_problem_cards(entry):
-    """The "Needs fixing" boxes for Test Code: one per failed test."""
-    cards = []
-    for test in entry["failures"]:
-        heading = "%s: %s" % (short_class_name(test["class"]), test["name"])
-        message = test["message"] or "The test failed without a message."
-        cards.append(problem_card("Test Code", heading, [], test["details"], message))
-    if entry["test"] == "failure" and not cards:
-        explanation = "No test failed, but the tests could not run. Usually the test code does not compile."
-        log_hint = (
-            'Open <a href="%s">the run on GitHub</a>, click <strong>Test Code</strong>, '
-            "and read the end of the <strong>Run the tests</strong> step." % esc(entry["run_url"])
-        )
-        cards.append(problem_card("Test Code", "The tests could not run", [explanation, log_hint]))
-    return cards
-
-
-def problems_html(entry):
-    """Everything that failed, from both groups, right under the status."""
-    cards = build_problem_cards(entry) + test_problem_cards(entry)
-    if not cards:
-        return ""
-    return "<h2>Needs fixing (%d)</h2>%s" % (len(cards), "".join(cards))
+    rows is a list of (color, html). The color says which group a row is in.
+    """
+    color_order = {"bad": 0, "warn": 1, "ok": 2}
+    rows = sorted(rows, key=lambda row: color_order[row[0]])
+    return '<div class="card table-wrap">%s</div>' % "".join(html_text for _, html_text in rows)
 
 
 def section_head(anchor, name, wpilib_command, label, color):
@@ -483,87 +445,109 @@ def section_head(anchor, name, wpilib_command, label, color):
     )
 
 
-def check_row(result, name, meaning):
-    """One row in the Build Code list."""
-    return '<tr><td class="nowrap">%s</td><td class="nowrap"><strong>%s</strong></td><td>%s</td></tr>' % (
-        pill(result),
-        esc(name),
-        esc(meaning),
+def format_detail(entry):
+    """What the Formatting row shows when it is opened."""
+    if entry["format"] == "success":
+        return "<p>Every file is spaced the way the team's formatter (Spotless) wants.</p>"
+    if entry["format"] != "failure":
+        return "<p>This check did not run.</p>"
+    detail = (
+        "<p>Some files are not spaced the way the team's formatter (Spotless) wants.</p>"
+        "<p><strong>How to fix:</strong> run <code>WPILib: Build Robot Code</code> on your computer. "
+        "It fixes the spacing for you. Then commit the files that changed and push again.</p>"
     )
+    if not entry["format_files"]:
+        return detail + "<p>%s</p>" % log_hint(entry, "Build Code", "Check formatting")
+    items = "".join("<li>%s</li>" % code_link(entry, item["path"], item["line"]) for item in entry["format_files"])
+    return detail + "<p>Files to fix:</p><ul>%s</ul>" % items
+
+
+def compile_errors_html(entry, errors):
+    """A list of compile errors, each with a link to its line."""
+    items = ""
+    for error in errors:
+        items += "<li>%s: <code>%s</code></li>" % (
+            code_link(entry, error["path"], error["line"]),
+            esc(error["message"]),
+        )
+    return "<ul>%s</ul>" % items
+
+
+def compile_detail(entry):
+    """What the Compiles row shows when it is opened."""
+    if entry["compile"] == "success":
+        return "<p>Java can read the code and build the robot program.</p>"
+    if entry["compile"] != "failure":
+        return "<p>This check did not run.</p>"
+    detail = "<p>The code has a mistake that Java cannot read past (a compile error).</p>"
+    if not entry["compile_errors"]:
+        return detail + "<p>%s</p>" % log_hint(entry, "Build Code", "Compile the code")
+    return detail + "<p>Errors:</p>" + compile_errors_html(entry, entry["compile_errors"])
 
 
 def build_section_html(entry):
-    """The Build Code section: its status and its two checks."""
+    """The Build Code section: its status, then its two checks."""
     label, color = RESULT_LABELS.get(entry["build"], ("Unknown", "warn"))
-    rows = check_row(entry["format"], "Formatting", "The code is spaced the way Spotless wants.")
-    rows += check_row(entry["compile"], "Compiles", "Java can read the code and build the robot program.")
-    return (
-        section_head("build", "Build Code", "WPILib: Build Robot Code", label, color)
-        + '<div class="card table-wrap"><table>%s</table></div>' % rows
-    )
+    rows = []
+    for name, result, detail in [
+        ("Formatting", entry["format"], format_detail(entry)),
+        ("Compiles", entry["compile"], compile_detail(entry)),
+    ]:
+        row_label, row_color = RESULT_LABELS.get(result, ("Unknown", "warn"))
+        rows.append((row_color, row_html(row_label, row_color, "<strong>%s</strong>" % name, "", detail)))
+    return section_head("build", "Build Code", "WPILib: Build Robot Code", label, color) + rows_card(rows)
 
 
-def group_tests_by_class(tests):
-    """Returns a list of (class name, tests). Classes with a failed test come first."""
-    by_class = {}
-    for test in tests:
-        by_class.setdefault(test["class"], []).append(test)
-    status_order = {"failed": 0, "skipped": 1, "passed": 2}
-    groups = []
-    for class_name, class_tests in by_class.items():
-        class_tests.sort(key=lambda item: (status_order[item["status"]], item["name"]))
-        groups.append((class_name, class_tests))
-    groups.sort(key=lambda group: (status_order[group[1][0]["status"]] != 0, group[0]))
-    return groups
+def test_detail(entry, test):
+    """What one test's row shows when it is opened."""
+    detail = '<p class="muted">Test class: %s</p>' % esc(test["class"])
+    if test["status"] == "failed":
+        detail += "<pre>%s</pre>" % esc(test["message"] or "The test failed without a message.")
+        for link in test.get("links", []):
+            detail += "<p>%s: %s</p>" % (esc(link["label"]), code_link(entry, link["path"], link["line"]))
+    if test.get("path"):
+        detail += "<p>The test: %s</p>" % code_link(entry, test["path"], test.get("line", 0))
+    if test["details"]:
+        detail += "<details><summary>Show the full error</summary><pre>%s</pre></details>" % esc(test["details"])
+    return detail
 
 
-def test_class_html(class_name, class_tests):
-    """One test class: a line with its counts that opens to show each test."""
-    counts = {"total": len(class_tests), "passed": 0, "failed": 0, "skipped": 0}
-    rows = ""
-    for test in class_tests:
-        counts[test["status"]] += 1
-        label, color = TEST_LABELS[test["status"]]
-        rows += (
-            '<tr><td class="nowrap"><span class="pill %s">%s</span></td>'
-            '<td class="title">%s</td><td class="nowrap muted">%.2f s</td></tr>'
-            % (color, label, esc(test["name"]), test["seconds"])
-        )
-    has_failure = counts["failed"] > 0
-    return (
-        '<details class="test-class"%s><summary><span class="pill %s">%s</span>'
-        '<strong title="%s">%s</strong><span class="muted">%s</span></summary>'
-        "<table>%s</table></details>"
-        % (
-            " open" if has_failure else "",
-            "bad" if has_failure else "ok",
-            "Failed" if has_failure else "Passed",
-            esc(class_name),
-            esc(short_class_name(class_name)),
-            esc(counts_text(counts)),
-            rows,
-        )
-    )
+def test_row(entry, test):
+    """One test, as a (color, html) row."""
+    label, color = TEST_LABELS[test["status"]]
+    name = "<strong>%s</strong> %s" % (esc(short_class_name(test["class"])), esc(test["name"]))
+    return color, row_html(label, color, name, "%.2f s" % test["seconds"], test_detail(entry, test))
+
+
+def tests_could_not_run_row(entry):
+    """The row shown when Test Code failed, but not because a test failed."""
+    detail = "<p>No test failed, but the tests could not run. Usually the test code does not compile.</p>"
+    if entry["test_compile_errors"]:
+        detail += "<p>Errors:</p>" + compile_errors_html(entry, entry["test_compile_errors"])
+    else:
+        detail += "<p>%s</p>" % log_hint(entry, "Test Code", "Run the tests")
+    return "bad", row_html("Failed", "bad", "<strong>The tests could not run</strong>", "", detail)
 
 
 def test_section_html(entry, tests):
-    """The Test Code section: its status, then every test, grouped by test class."""
+    """The Test Code section: its status, then every test."""
     label, color = test_label(entry)
     body = section_head("test", "Test Code", "WPILib: Test Robot Code", label, color)
-    if tests:
-        classes = "".join(test_class_html(name, class_tests) for name, class_tests in group_tests_by_class(tests))
-        note = "%s. Click a test class to see each of its tests." % counts_text(entry["counts"])
-        return body + '<p class="muted small">%s</p><div class="card table-wrap">%s</div>' % (esc(note), classes)
-    if entry["counts"]["total"] > 0:
-        # An older run: we kept its counts, but not its full list of tests.
-        return body + '<div class="card muted">%s.</div>' % esc(counts_text(entry["counts"]))
+    # For an older run we kept only its failed tests, not the full list.
+    shown_tests = tests if tests else entry["failures"]
+    rows = [test_row(entry, test) for test in shown_tests]
+    if entry["test"] == "failure" and not entry["failures"]:
+        rows.append(tests_could_not_run_row(entry))
+    if rows:
+        note = counts_text(entry["counts"]) + ". Click a row for details."
+        return body + '<p class="muted small">%s</p>%s' % (esc(note), rows_card(rows))
     if entry["test"] == "success":
         # Say this plainly, so nobody reads "nothing failed" as "all good".
         return body + (
             '<div class="card muted">No tests ran. Tests are turned on by the '
             "<code>test { ... }</code> block in <code>build.gradle</code>.</div>"
         )
-    return body + '<div class="card muted">The tests did not run. See "Needs fixing" above.</div>'
+    return body + '<div class="card muted">The tests did not run.</div>'
 
 
 def history_html(history):
@@ -611,8 +595,6 @@ def dashboard_html(history, this_entry, this_tests, has_gradle_report):
     tests = this_tests if newest_is_this_run else []
     body = nav_html("../")
     body += hero_html(newest, has_gradle_report and len(tests) > 0)
-    body += tiles_html(newest)
-    body += problems_html(newest)
     body += build_section_html(newest)
     body += test_section_html(newest, tests)
     body += history_html(history)
@@ -727,6 +709,7 @@ def copy_gradle_report(report_folder, site_folder):
 def parse_arguments():
     parser = argparse.ArgumentParser(description="Builds the team website for GitHub Pages.")
     parser.add_argument("--docs", default="docs", help="folder of team pages to copy")
+    parser.add_argument("--build", default="", help="build.json written by build_summary.py")
     parser.add_argument("--tests", default="", help="tests.json written by test_summary.py")
     parser.add_argument("--gradle-report", default="", help="folder with Gradle's HTML test report")
     parser.add_argument("--out", required=True, help="folder to write the site into")
@@ -744,7 +727,7 @@ def main():
     site_url = env("SITE_URL").rstrip("/")
 
     tests = load_tests(arguments.tests)
-    entry = make_entry(tests)
+    entry = make_entry(tests, load_build_details(arguments.build))
     old_history = load_old_history(arguments.history_file, site_url, arguments.will_publish)
     history = add_to_history(old_history, entry)
 
