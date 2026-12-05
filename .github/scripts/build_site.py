@@ -387,7 +387,7 @@ def nav_html(home_link):
     """The row of links at the top of every page."""
     repo_url = env("GITHUB_SERVER_URL", "https://github.com") + "/" + env("GITHUB_REPOSITORY", "local/repo")
     return (
-        '<nav><span class="brand">Team 1700 Gatorbotics robot code</span>'
+        '<nav><span class="brand">Gatorbotics Code Home</span>'
         '<a href="%s">Team pages</a><a href="%sci/">Checks</a>'
         '<a href="%s">Code on GitHub</a><a href="%s/actions">All runs</a></nav>'
         % (home_link, home_link, repo_url, repo_url)
@@ -621,7 +621,7 @@ def dashboard_html(history, this_entry, this_tests, has_gradle_report):
     body += test_section_html(newest, tests)
     body += history_html(history)
     body += "<footer>This page is rebuilt by GitHub Actions after every commit on main.</footer>"
-    return page("Checks: Team 1700 robot code", body)
+    return page("Checks: Gatorbotics Code Home", body)
 
 
 # ---------------------------------------------------------------------------
@@ -674,8 +674,8 @@ def find_pages(docs_folder):
 def welcome_html(repo_url):
     """The green banner at the top of the home page."""
     return (
-        '<section class="welcome"><div class="eyebrow">FRC Team 1700 &middot; Gatorbotics</div>'
-        "<h1>Robot code home</h1>"
+        '<section class="welcome"><div class="eyebrow">FRC Team 1700</div>'
+        "<h1>Gatorbotics Code Home</h1>"
         "<p>The team's guides and pages, and whether the code on main is healthy, in one place.</p>"
         '<div class="buttons"><a class="button primary" href="ci/">Checks dashboard</a>'
         '<a class="button" href="%s">Code on GitHub</a>'
@@ -751,7 +751,7 @@ def home_html(pages, newest):
     body += "<h2>Is the code healthy?</h2>" + health_card_html(newest)
     body += '<h2>Guides and pages</h2><div class="page-grid">%s</div>' % cards
     body += "<footer>This site is rebuilt by GitHub Actions after every commit on main.</footer>"
-    return page("Team 1700 Gatorbotics robot code", body)
+    return page("Gatorbotics Code Home", body)
 
 
 # ---------------------------------------------------------------------------
