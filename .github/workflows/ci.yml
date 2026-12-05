@@ -32,6 +32,10 @@ on:
 env:
   # The address of the team website. GitHub shows it in Settings > Pages.
   SITE_URL: https://gatorbotics1700.github.io/1700_preseason_2027
+  # The commit being checked. Links to code on the summary page and the
+  # dashboard point at this exact version. (On a pull request, GitHub tests a
+  # trial merge with main, so we name the pull request's own newest commit.)
+  COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 # If you push again to a pull request while CI is still running on it, stop the
 # old run. Runs on main are never stopped, so every commit on main is checked.
@@ -88,9 +92,13 @@ jobs:
           ./gradlew build -x test 2>&1 | tee build/ci/compile.log
 
       # Picks the badly formatted files and the compile errors out of the two
-      # saved files, for the run's summary page and for the dashboard.
+      # saved files, and writes the Build Code section of the run's summary
+      # page. Also saves them for the dashboard.
       - name: Summarize the build results
         if: ${{ !cancelled() }}
+        env:
+          FORMAT_RESULT: ${{ steps.format.outcome }}
+          COMPILE_RESULT: ${{ steps.compile.outcome }}
         run: python3 .github/scripts/build_summary.py build/ci/format.log build/ci/compile.log build/ci/build.json
 
       - name: Save the build results
@@ -119,8 +127,9 @@ jobs:
           mkdir -p build/ci
           ./gradlew test 2>&1 | tee build/ci/test.log
 
-      # Puts a pass/fail table on the run's summary page, and writes the list
-      # of tests to a file for the dashboard. Runs even when a test failed.
+      # Writes the Test Code section of the run's summary page (failed tests
+      # first, with links to the code), and saves the list of tests for the
+      # dashboard. Runs even when a test failed.
       - name: Summarize the test results
         if: ${{ !cancelled() }}
         env:
@@ -177,7 +186,6 @@ jobs:
           COMPILE_RESULT: ${{ needs.build.outputs.compile }}
           TEST_RESULT: ${{ needs.test.result }}
           BRANCH: ${{ github.ref_name }}
-          COMMIT_SHA: ${{ github.sha }}
           COMMIT_TITLE: ${{ github.event.head_commit.message }}
           COMMIT_TIME: ${{ github.event.head_commit.timestamp }}
         run: >
@@ -226,7 +234,6 @@ jobs:
           COMPILE_RESULT: ${{ needs.build.outputs.compile }}
           TEST_RESULT: ${{ needs.test.result }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           COMMIT_TITLE: ${{ github.event.pull_request.title || github.event.head_commit.message }}
         run: >
           python3 .github/scripts/build_site.py

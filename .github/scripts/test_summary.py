@@ -23,7 +23,9 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-from build_summary import find_compile_errors, read_text
+import html
+
+from build_summary import code_link, find_compile_errors, fold_out, read_text, write_summary
 
 # Long error text is cut to this many characters, so one huge error cannot
 # fill the whole page.
@@ -159,49 +161,81 @@ def short_class_name(full_name):
     return full_name.split(".")[-1]
 
 
-def markdown_cell(text):
-    """Makes text safe to put inside one cell of a Markdown table."""
-    return (text or "").replace("|", "\\|").replace("\n", " ").replace("\r", " ")
+def test_name(test):
+    """IntakeRollerTest rollersRunAtIntakeSpeed(), with the class name in bold."""
+    return "<b>%s</b> %s" % (html.escape(short_class_name(test["class"])), html.escape(test["name"]))
+
+
+def failed_test_lines(test):
+    """What one failed test shows when it is opened: the error, then links to the code."""
+    message = test["message"] or "The test failed without a message."
+    lines = ["<pre>%s</pre>" % html.escape(message), ""]
+    for link in test["links"]:
+        lines.append("- %s: %s" % (link["label"], code_link(link["path"], link["line"])))
+    if test["path"]:
+        lines.append("- The test: %s" % code_link(test["path"], test["line"]))
+    if test["details"]:
+        lines.append("")
+        lines += fold_out("Show the full error", ["<pre>%s</pre>" % html.escape(test["details"])], False)
+    return lines
+
+
+def test_list_lines(tests):
+    """A plain list of tests, each with a link to its code."""
+    lines = []
+    for test in sorted(tests, key=lambda item: (item["class"], item["name"])):
+        line = "- " + test_name(test)
+        if test["path"]:
+            line += " (%s)" % code_link(test["path"], test["line"])
+        lines.append(line)
+    return lines
+
+
+def headline(counts, compile_errors):
+    """The heading of the Test Code section, with its overall result."""
+    if counts["failed"] > 0:
+        return "## Test Code: ❌ %d failed" % counts["failed"]
+    if compile_errors:
+        return "## Test Code: ❌ The tests could not run"
+    if counts["total"] == 0:
+        return "## Test Code: ⚠️ No tests ran"
+    return "## Test Code: ✅ %d passed" % counts["passed"]
 
 
 def write_github_summary(tests, counts, compile_errors, unreadable_files, dashboard_url):
-    """Writes the table shown on the run's summary page on GitHub."""
-    lines = ["## Test results", ""]
-    if counts["total"] == 0:
-        lines.append("No tests ran. Either the build stopped before the tests,")
-        lines.append("or tests are not turned on in `build.gradle` on this branch.")
-    else:
+    """Writes the Test Code section of the run's summary page: failed tests first."""
+    lines = [headline(counts, compile_errors), "", "On your computer: `WPILib: Test Robot Code`", ""]
+    if counts["total"] > 0:
         lines.append(
-            "**%d passed, %d failed, %d skipped** (%d tests)"
-            % (counts["passed"], counts["failed"], counts["skipped"], counts["total"])
+            "%d passed, %d failed, %d skipped" % (counts["passed"], counts["failed"], counts["skipped"])
         )
-
-    failed_tests = [test for test in tests if test["status"] == "failed"]
-    if failed_tests:
-        lines += ["", "### Failed tests", "", "| Test | What went wrong |", "|---|---|"]
-        for test in failed_tests:
-            name = "%s: %s" % (short_class_name(test["class"]), test["name"])
-            lines.append("| %s | %s |" % (markdown_cell(name), markdown_cell(test["message"])))
+        lines.append("")
+    elif not compile_errors:
+        lines.append("Either the build stopped before the tests, or tests are not turned on")
+        lines.append("in `build.gradle` on this branch.")
+        lines.append("")
 
     if compile_errors:
-        lines += ["", "### The test code does not compile", ""]
+        lines += ["The code does not compile, so the tests could not run:", ""]
         for error in compile_errors:
-            lines.append("- `%s` line %d: %s" % (error["path"], error["line"], error["message"]))
+            lines.append("- %s: `%s`" % (code_link(error["path"], error["line"]), error["message"]))
+        lines.append("")
+
+    # Failed tests first, each one opened. Then skipped and passed, folded away.
+    for test in [test for test in tests if test["status"] == "failed"]:
+        lines += fold_out("❌ Failed: " + test_name(test), failed_test_lines(test), True)
+    skipped_tests = [test for test in tests if test["status"] == "skipped"]
+    if skipped_tests:
+        lines += fold_out("⏭️ %d skipped" % len(skipped_tests), test_list_lines(skipped_tests), False)
+    passed_tests = [test for test in tests if test["status"] == "passed"]
+    if passed_tests:
+        lines += fold_out("✅ %d passed" % len(passed_tests), test_list_lines(passed_tests), False)
 
     if unreadable_files:
-        lines += ["", "Could not read these result files: " + ", ".join(unreadable_files)]
+        lines += ["Could not read these result files: " + ", ".join(unreadable_files), ""]
     if dashboard_url:
-        lines += ["", "Team dashboard (results on `main`): " + dashboard_url]
-    lines.append("")
-
-    # GitHub gives the path of the summary file in this variable. When the
-    # script runs on a laptop the variable is missing, so print instead.
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path:
-        with open(summary_path, "a", encoding="utf-8") as summary_file:
-            summary_file.write("\n".join(lines))
-    else:
-        print("\n".join(lines))
+        lines += ["Team dashboard (results on `main`): " + dashboard_url, ""]
+    write_summary(lines)
 
 
 def main():
