@@ -95,12 +95,14 @@ The code must be easy for students to read. **Keep it simple.** Students have li
   - `WPILib: Build Robot Code` to build
   - `WPILib: Test Robot Code` to run the tests
   - `WPILib: Simulate Robot Code`, then pick the Sim GUI, to run the simulator
-- **Build from the terminal (Mac):** `JAVA_HOME=~/wpilib/2026/jdk ./gradlew build --offline`. This builds, and runs the tests where they are turned on.
+- **Build from the terminal (Mac):** `JAVA_HOME=~/wpilib/2026/jdk ./gradlew build --offline`. To run the tests, use `test` in place of `build`.
 - **Sim smoke and log checks:** in VS Code, Cmd+Shift+P > `Tasks: Run Task` > a `Gatorbotics:` task (`.vscode/tasks.json`). The same from a terminal (any OS; `gradlew.bat` on Windows):
   - `./gradlew simSmoke` runs the whole robot in the simulator with no window, runs one auto (`-PsimSmokeAuto="<name>"`, default "B LN-PL"), then checks its log. It fails on any problem. Log and console: `logs/sim_smoke/`.
   - `./gradlew diagnoseLog -Plog=<file or folder>` runs the same checks on any log, such as a match log, and prints a report.
-  - Before asking for review: tasks `Gatorbotics: Run code tests` and `Gatorbotics: Smoke test sim` (`./gradlew build simSmoke`). How it all fits: `docs/3d-sim-workflow.md`.
-- **Tests** live in `src/test/java/frc/robot/`. **On `main`, tests are compiled but not run yet:** the `test { ... }` block in `build.gradle` is commented out. The `intake-nidhi` and `mentors/szymon/sim-framework` branches turn them on (and run each test class in its own fresh Java process, `forkEvery = 1`). Don't turn them on in another branch without asking a mentor; the team will decide when to turn them on for everyone.
+  - Before asking for review: tasks `Gatorbotics: Run code tests` and `Gatorbotics: Smoke test sim` (`./gradlew test simSmoke`). How it all fits: `docs/3d-sim-workflow.md`.
+- **Tests** live in `src/test/java/frc/robot/`. **Building does not run them.** `WPILib: Build Robot Code` (`./gradlew build`) only fixes spacing and compiles. `WPILib: Test Robot Code` (`./gradlew test`) runs the tests. A rule next to the `test { ... }` block in `build.gradle` keeps the two apart. Each test class runs in its own fresh Java process (`forkEvery = 1`).
+- **Checks on GitHub (CI):** `.github/workflows/ci.yml` runs the same two things, as the jobs Build Code and Test Code, on every pull request into `main` and every commit on `main`. Results for `main` are on the dashboard: https://gatorbotics1700.github.io/1700_preseason_2027/ci/
+- **Team web pages:** any HTML file under `docs/` on `main` is published at https://gatorbotics1700.github.io/1700_preseason_2027/ with the same folder path. See `docs/README.md`.
 - **Don't touch** other mechanisms, the `RobotContainer` layout, or anything outside the person's mechanism unless they ask.
 - **Delete superseded in-between code** (old tests, temporary helpers). Don't keep it around. For large pieces of **working robot code** that is being replaced, ask first. The team may want an archive tag.
 
@@ -244,7 +246,7 @@ This is the short student version. The long mentor version is in `mechanism-chec
 **Prove it works**
 - [ ] It runs in the simulator on a laptop.
 - [ ] Position mechanisms: a demo auto passes `./gradlew simSmoke`, and its log checks are in `diagnostics/`.
-- [ ] The robot still starts (smoke test), and all tests pass. (The repo has no CI yet, so run `WPILib: Test Robot Code` before asking for review.)
+- [ ] The robot still starts (smoke test), and all tests pass. (GitHub checks every pull request, but run `WPILib: Test Robot Code` yourself first. It is faster than waiting for GitHub.)
 - [ ] A few small tests cover the math and each alert.
 
 **Hand it off**

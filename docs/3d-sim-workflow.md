@@ -11,7 +11,7 @@ Run them in VS Code: Cmd+Shift+P (Ctrl+Shift+P on Windows) > **Tasks: Run Task**
 
 | Task | What it's for | Terminal |
 |---|---|---|
-| **Gatorbotics: Run code tests** | Builds and runs every unit test | `./gradlew build` |
+| **Gatorbotics: Run code tests** | Builds and runs every unit test | `./gradlew test` |
 | **Gatorbotics: Smoke test sim** | Runs one auto on the whole robot in the simulator, then checks its log | `./gradlew simSmoke -PsimSmokeAuto="<name>"` |
 | **Gatorbotics: Diagnose log file** | Finds problems in any log: sim, practice or a match | `./gradlew diagnoseLog -Plog=<file>` |
 

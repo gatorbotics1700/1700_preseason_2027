@@ -176,6 +176,14 @@ test {
     forkEvery = 1
 }
 
+// Keep building and testing apart, the same as the two checks on GitHub:
+//   "WPILib: Build Robot Code" (./gradlew build) only fixes spacing and compiles.
+//   "WPILib: Test Robot Code"  (./gradlew test)  runs the tests.
+// Gradle would normally run the tests as part of every build. This skips them unless a task
+// with "test" in its name was asked for.
+def testsRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains("test") }
+test.onlyIf { testsRequested }
+
 // Simulation configuration (e.g. environment variables).
 //
 // The sim GUI is *disabled* by default to support running
