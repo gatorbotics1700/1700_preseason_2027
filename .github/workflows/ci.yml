@@ -24,8 +24,6 @@ on:
   push:
     branches:
       - main
-      # TEMPORARY: remove before merging. Lets this branch publish the website, to test it.
-      - mentors/szymon/ci-checks
   pull_request:
     branches:
       - main
@@ -145,8 +143,7 @@ jobs:
     name: Publish website
     needs: [build, test]
     # Runs even when a check failed, so the dashboard can show the failure.
-    # TEMPORARY: the ci-checks branch is allowed here too. Remove before merging.
-    if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/mentors/szymon/ci-checks') && github.event_name != 'pull_request' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # One publish at a time. Each one reads the dashboard history from the
