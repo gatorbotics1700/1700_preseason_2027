@@ -137,6 +137,7 @@ public class RobotContainer {
                     VisionConstants.CAMERA_1_NAME,
                     VisionConstants.ROBOT_TO_CAMERA_1,
                     drive::getPose));
+        drive.setPose(Constants.FieldCoordinates.SIM_START_POSE);
         DriverStation.silenceJoystickConnectionWarning(true);
         break;
 
