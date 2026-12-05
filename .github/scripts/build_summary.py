@@ -53,44 +53,105 @@ def find_compile_errors(log_text):
     errors = []
     for line in log_text.splitlines():
         match = re.match(r"^(?:.*?/)?(src/[^:\s]+\.java):(\d+): error: (.*)$", line.strip())
-        if match:
-            errors.append({"path": match.group(1), "line": int(match.group(2)), "message": match.group(3)})
+        if not match:
+            continue
+        error = {"path": match.group(1), "line": int(match.group(2)), "message": match.group(3)}
+        # Gradle prints each error twice (once as it happens, once in its
+        # closing summary), so skip one we already have.
+        if error not in errors:
+            errors.append(error)
     return errors[:MAX_ITEMS]
 
 
-def write_github_summary(format_files, compile_errors):
-    """Writes what went wrong, and how to fix it, on the run's summary page on GitHub."""
-    lines = []
-    if format_files:
-        lines += [
-            "## Formatting check failed",
-            "",
-            "These files are not spaced the way the team's formatter (Spotless) wants:",
-            "",
-        ]
-        lines += ["- `%s`" % item["path"] for item in format_files]
-        lines += [
-            "",
-            "**How to fix:** run `WPILib: Build Robot Code` on your computer.",
-            "It fixes the spacing for you. Then commit the files that changed and push again.",
-            "",
-        ]
-    if compile_errors:
-        lines += ["## The code does not compile", ""]
-        for error in compile_errors:
-            lines.append("- `%s` line %d: %s" % (error["path"], error["line"], error["message"]))
-        lines.append("")
-    if not lines:
-        return
+def code_link(path, line):
+    """A Markdown link to one line of a file on GitHub, as it was in this commit."""
+    repo_url = os.environ.get("GITHUB_SERVER_URL", "https://github.com") + "/" + os.environ.get("GITHUB_REPOSITORY", "")
+    url = "%s/blob/%s/%s" % (repo_url, os.environ.get("COMMIT_SHA", "main"), path)
+    text = os.path.basename(path)
+    if line:
+        url += "#L%d" % line
+        text += ", line %d" % line
+    return "[%s](%s)" % (text, url)
 
+
+def result_mark(result):
+    """Turns a result word from GitHub into a mark and a word for the summary page."""
+    marks = {"success": "✅ Passed", "failure": "❌ Failed"}
+    return marks.get(result, "⏭️ Did not run")
+
+
+def fold_out(heading, body_lines, start_open):
+    """A line you can click to show more underneath (GitHub draws <details> this way)."""
+    opening = "<details open>" if start_open else "<details>"
+    return [opening, "<summary>%s</summary>" % heading, ""] + body_lines + ["", "</details>", ""]
+
+
+def format_lines(format_result, format_files):
+    """What the Formatting row shows when it is opened."""
+    if format_result == "success":
+        return ["Every file is spaced the way the team's formatter (Spotless) wants."]
+    if format_result != "failure":
+        return ["This check did not run."]
+    lines = [
+        "Some files are not spaced the way the team's formatter (Spotless) wants.",
+        "",
+        "**How to fix:** run `WPILib: Build Robot Code` on your computer.",
+        "It fixes the spacing for you. Then commit the files that changed and push again.",
+        "",
+    ]
+    if format_files:
+        lines.append("Files to fix:")
+        lines.append("")
+        lines += ["- " + code_link(item["path"], item["line"]) for item in format_files]
+    else:
+        lines.append('The list of files is in the log of the "Check formatting" step.')
+    return lines
+
+
+def compile_lines(compile_result, compile_errors):
+    """What the Compiles row shows when it is opened."""
+    if compile_result == "success":
+        return ["Java can read the code and build the robot program."]
+    if compile_result != "failure":
+        return ["This check did not run."]
+    lines = ["The code has a mistake that Java cannot read past (a compile error).", ""]
+    if compile_errors:
+        for error in compile_errors:
+            lines.append("- %s: `%s`" % (code_link(error["path"], error["line"]), error["message"]))
+    else:
+        lines.append('The error is at the end of the log of the "Compile the code" step.')
+    return lines
+
+
+def write_summary(lines):
+    """Adds lines to the run's summary page on GitHub."""
     # GitHub gives the path of the summary file in this variable. When the
     # script runs on a laptop the variable is missing, so print instead.
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as summary_file:
-            summary_file.write("\n".join(lines))
+            summary_file.write("\n".join(lines) + "\n")
     else:
         print("\n".join(lines))
+
+
+def write_github_summary(format_files, compile_errors):
+    """Writes the Build Code section of the run's summary page: failed checks first."""
+    format_result = os.environ.get("FORMAT_RESULT", "")
+    compile_result = os.environ.get("COMPILE_RESULT", "")
+    build_passed = format_result == "success" and compile_result == "success"
+    rows = [
+        (format_result, "Formatting", format_lines(format_result, format_files)),
+        (compile_result, "Compiles", compile_lines(compile_result, compile_errors)),
+    ]
+    # Failed rows go first, and start opened.
+    rows.sort(key=lambda row: row[0] != "failure")
+    lines = ["## Build Code: %s" % ("✅ Passed" if build_passed else "❌ Failed"), ""]
+    lines += ["On your computer: `WPILib: Build Robot Code`", ""]
+    for result, name, body_lines in rows:
+        heading = "%s: <b>%s</b>" % (result_mark(result), name)
+        lines += fold_out(heading, body_lines, result == "failure")
+    write_summary(lines)
 
 
 def main():

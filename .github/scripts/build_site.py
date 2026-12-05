@@ -137,12 +137,34 @@ th { font-size: 13px; color: var(--muted); font-weight: 600; white-space: nowrap
 tr:last-child td { border-bottom: none; }
 td.nowrap { white-space: nowrap; }
 td.title { min-width: 240px; overflow-wrap: anywhere; }
-ul.pages { list-style: none; margin: 0; padding: 0; }
-ul.pages li { padding: 10px 0; border-bottom: 1px solid var(--line); }
-ul.pages li:first-child { padding-top: 0; }
-ul.pages li:last-child { border-bottom: none; padding-bottom: 0; }
-ul.pages .path { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-.status-link { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.welcome { background: linear-gradient(135deg, #0c4a2e 0%, #17804a 100%); color: #ffffff; border-radius: 16px; padding: 44px 40px; }
+.welcome .eyebrow { color: #ffffff; opacity: 0.8; }
+.welcome h1 { font-size: 38px; margin-top: 10px; }
+.welcome p { margin-top: 10px; max-width: 560px; font-size: 17px; opacity: 0.92; }
+.welcome .buttons { margin-top: 24px; }
+.welcome .button { background: rgba(255, 255, 255, 0.12); color: #ffffff; border-color: rgba(255, 255, 255, 0.35); }
+.welcome .button:hover { border-color: #ffffff; }
+.welcome .button.primary { background: #ffffff; color: #0c4a2e; border-color: #ffffff; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+a.card { display: block; color: var(--text); transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
+a.card:hover { text-decoration: none; border-color: var(--link); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08); }
+a.card.health { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; border-left: 6px solid var(--warn); }
+a.card.health.ok { border-left-color: var(--ok); }
+a.card.health.bad { border-left-color: var(--bad); }
+.health .mark { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: var(--warn); background: var(--warn-bg); }
+.health.ok .mark { color: var(--ok); background: var(--ok-bg); }
+.health.bad .mark { color: var(--bad); background: var(--bad-bg); }
+.health-text { display: flex; flex-direction: column; flex: 1; min-width: 220px; }
+.health-text strong { font-size: 18px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.chip { white-space: nowrap; }
+.health .go { color: var(--link); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+a.page-card { display: flex; flex-direction: column; gap: 6px; min-height: 150px; }
+.page-card strong { font-size: 17px; line-height: 1.3; }
+.page-card .path { margin-top: auto; padding-top: 10px; font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.page-card.add { border-style: dashed; background: transparent; }
+.page-card .plus { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--link); border: 1px solid var(--line); }
 footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
 """
 
@@ -365,7 +387,7 @@ def nav_html(home_link):
     """The row of links at the top of every page."""
     repo_url = env("GITHUB_SERVER_URL", "https://github.com") + "/" + env("GITHUB_REPOSITORY", "local/repo")
     return (
-        '<nav><span class="brand">Team 1700 Gatorbotics robot code</span>'
+        '<nav><span class="brand">Gatorbotics Code Home</span>'
         '<a href="%s">Team pages</a><a href="%sci/">Checks</a>'
         '<a href="%s">Code on GitHub</a><a href="%s/actions">All runs</a></nav>'
         % (home_link, home_link, repo_url, repo_url)
@@ -521,7 +543,7 @@ def test_row(entry, test):
 
 def tests_could_not_run_row(entry):
     """The row shown when Test Code failed, but not because a test failed."""
-    detail = "<p>No test failed, but the tests could not run. Usually the test code does not compile.</p>"
+    detail = "<p>No test failed, but the tests could not run. Usually the code does not compile.</p>"
     if entry["test_compile_errors"]:
         detail += "<p>Errors:</p>" + compile_errors_html(entry, entry["test_compile_errors"])
     else:
@@ -599,7 +621,7 @@ def dashboard_html(history, this_entry, this_tests, has_gradle_report):
     body += test_section_html(newest, tests)
     body += history_html(history)
     body += "<footer>This page is rebuilt by GitHub Actions after every commit on main.</footer>"
-    return page("Checks: Team 1700 robot code", body)
+    return page("Checks: Gatorbotics Code Home", body)
 
 
 # ---------------------------------------------------------------------------
@@ -607,18 +629,30 @@ def dashboard_html(history, this_entry, this_tests, has_gradle_report):
 # ---------------------------------------------------------------------------
 
 
-def page_title(path):
-    """Reads the <title> of an HTML file. Falls back to the file name."""
+def page_title_and_description(path):
+    """Reads the <title> and the description of an HTML file.
+
+    The description comes from a line like
+      <meta name="description" content="How the elevator simulation works">
+    The title falls back to the file name. The description may be empty.
+    """
     with open(path, encoding="utf-8", errors="replace") as html_file:
         start = html_file.read(20000)
-    match = re.search(r"<title[^>]*>(.*?)</title>", start, re.IGNORECASE | re.DOTALL)
-    if match and match.group(1).strip():
-        return html.unescape(" ".join(match.group(1).split()))
-    return os.path.basename(path)
+    title = os.path.basename(path)
+    title_match = re.search(r"<title[^>]*>(.*?)</title>", start, re.IGNORECASE | re.DOTALL)
+    if title_match and title_match.group(1).strip():
+        title = html.unescape(" ".join(title_match.group(1).split()))
+    description = ""
+    description_match = re.search(
+        r"<meta\s+name=[\"']description[\"']\s+content=[\"'](.*?)[\"']", start, re.IGNORECASE | re.DOTALL
+    )
+    if description_match:
+        description = html.unescape(" ".join(description_match.group(1).split()))
+    return title, description
 
 
 def find_pages(docs_folder):
-    """Returns (folder, link, title) for every HTML file under docs/."""
+    """Returns one dictionary for every HTML file under docs/, sorted by folder and title."""
     pages = []
     if not os.path.isdir(docs_folder):
         return pages
@@ -630,49 +664,94 @@ def find_pages(docs_folder):
             link = os.path.relpath(path, docs_folder).replace(os.sep, "/")
             if link == "index.html":
                 continue
-            group = os.path.dirname(link) or "General"
-            pages.append((group, link, page_title(path)))
-    return sorted(pages)
+            title, description = page_title_and_description(path)
+            pages.append(
+                {"folder": os.path.dirname(link), "link": link, "title": title, "description": description}
+            )
+    return sorted(pages, key=lambda item: (item["folder"], item["title"].lower()))
 
 
-def home_status_text(entry):
-    """One short line for the home page, such as "Build Code passed. Test Code: 2 failed"."""
-    build_label = RESULT_LABELS.get(entry["build"], ("Unknown", "warn"))[0]
-    return "Build Code: %s. Test Code: %s." % (build_label.lower(), test_label(entry)[0].lower())
+def welcome_html(repo_url):
+    """The green banner at the top of the home page."""
+    return (
+        '<section class="welcome"><div class="eyebrow">FRC Team 1700</div>'
+        "<h1>Gatorbotics Code Home</h1>"
+        "<p>The team's guides and pages, and whether the code on main is healthy, in one place.</p>"
+        '<div class="buttons"><a class="button primary" href="ci/">Checks dashboard</a>'
+        '<a class="button" href="%s">Code on GitHub</a>'
+        '<a class="button" href="%s/pulls">Pull requests</a></div></section>' % (repo_url, repo_url)
+    )
+
+
+def chip_html(name, label, color):
+    """A small label such as "Build Code: Passed"."""
+    return '<span class="chip"><span class="muted">%s</span> <span class="pill %s">%s</span></span>' % (
+        esc(name),
+        color,
+        esc(label),
+    )
+
+
+def health_card_html(entry):
+    """One big clickable card: is the newest commit passing, and a way into the dashboard."""
+    result = overall_result(entry)
+    words = {"success": "is passing", "failure": "is failing"}.get(result, "did not finish its checks")
+    color = RESULT_LABELS.get(result, ("", "warn"))[1]
+    mark = {"ok": "&#10003;", "bad": "&#10005;"}.get(color, "!")
+    build_label, build_color = RESULT_LABELS.get(entry["build"], ("Unknown", "warn"))
+    tests_label, tests_color = test_label(entry)
+    return (
+        '<a class="card health %s" href="ci/"><span class="mark">%s</span>'
+        '<span class="health-text"><strong><code>%s</code> %s</strong>'
+        '<span class="muted small">%s &middot; %s</span></span>'
+        '<span class="chips">%s%s</span><span class="go">Open dashboard &rarr;</span></a>'
+        % (
+            color,
+            mark,
+            esc(entry["branch"]),
+            words,
+            esc(entry["title"]),
+            time_tag(entry["time"]),
+            chip_html("Build Code", build_label, build_color),
+            chip_html("Test Code", tests_label, tests_color),
+        )
+    )
+
+
+def page_card_html(page_info):
+    """One team page, as a card you can click."""
+    folder = page_info["folder"] or "General"
+    description = ""
+    if page_info["description"]:
+        description = '<span class="muted small">%s</span>' % esc(page_info["description"])
+    return (
+        '<a class="card page-card" href="%s"><span class="eyebrow">%s</span>'
+        '<strong>%s</strong>%s<span class="path">%s</span></a>'
+        % (esc(page_info["link"]), esc(folder), esc(page_info["title"]), description, esc(page_info["link"]))
+    )
+
+
+def add_page_card_html(repo_url, has_pages):
+    """The last card: how to add a page. It is also what shows when there are no pages yet."""
+    heading = "Add a page" if has_pages else "No pages yet. Add the first one"
+    return (
+        '<a class="card page-card add" href="%s/blob/main/docs/README.md"><span class="plus">+</span>'
+        "<strong>%s</strong>"
+        '<span class="muted small">Put an HTML file under <code>docs/</code> and merge it into '
+        "<code>main</code>. It shows up here by itself.</span></a>" % (repo_url, heading)
+    )
 
 
 def home_html(pages, newest):
-    """Builds the home page: the checks status, then a list of every team page."""
+    """Builds the home page: a welcome, the health of the code, then a card for every team page."""
     repo_url = env("GITHUB_SERVER_URL", "https://github.com") + "/" + env("GITHUB_REPOSITORY", "local/repo")
-    body = nav_html("./")
-    body += "<h1>Team pages</h1>"
-    body += (
-        '<h2>Robot code checks</h2><div class="card status-link">%s'
-        "<span>Newest commit on %s: %s</span>"
-        '<a href="ci/" style="margin-left:auto">Open the checks dashboard</a></div>'
-        % (pill(overall_result(newest)), esc(newest["branch"]), esc(home_status_text(newest)))
-    )
-    if not pages:
-        body += (
-            '<h2>Pages</h2><div class="card muted">No pages yet. Any HTML file added under '
-            '<code>docs/</code> on <code>main</code> shows up here. See <a href="%s/blob/main/docs/README.md">'
-            "docs/README.md</a>.</div>" % repo_url
-        )
-    last_group = None
-    for group, link, title in pages:
-        if group != last_group:
-            if last_group is not None:
-                body += "</ul></div>"
-            body += '<h2>%s</h2><div class="card"><ul class="pages">' % esc(group)
-            last_group = group
-        body += '<li><a href="%s">%s</a><div class="path">%s</div></li>' % (esc(link), esc(title), esc(link))
-    if pages:
-        body += "</ul></div>"
-    body += (
-        "<footer>To add a page, put an HTML file under <code>docs/</code> and merge it into "
-        "<code>main</code>. This list updates by itself.</footer>"
-    )
-    return page("Team 1700 Gatorbotics robot code", body)
+    cards = "".join(page_card_html(page_info) for page_info in pages)
+    cards += add_page_card_html(repo_url, len(pages) > 0)
+    body = welcome_html(repo_url)
+    body += "<h2>Is the code healthy?</h2>" + health_card_html(newest)
+    body += '<h2>Guides and pages</h2><div class="page-grid">%s</div>' % cards
+    body += "<footer>This site is rebuilt by GitHub Actions after every commit on main.</footer>"
+    return page("Gatorbotics Code Home", body)
 
 
 # ---------------------------------------------------------------------------
@@ -729,6 +808,10 @@ def main():
     tests = load_tests(arguments.tests)
     entry = make_entry(tests, load_build_details(arguments.build))
     old_history = load_old_history(arguments.history_file, site_url, arguments.will_publish)
+    if arguments.will_publish:
+        # The live dashboard follows one branch (main). Results from any other
+        # branch, such as a test publish, are dropped here.
+        old_history = [old for old in old_history if old.get("branch") == entry["branch"]]
     history = add_to_history(old_history, entry)
 
     # Start from an empty folder so files from an older build cannot linger.
