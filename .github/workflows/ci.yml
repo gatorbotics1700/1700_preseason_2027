@@ -132,8 +132,6 @@ jobs:
       # dashboard. Runs even when a test failed.
       - name: Summarize the test results
         if: ${{ !cancelled() }}
-        env:
-          DASHBOARD_URL: ${{ env.SITE_URL }}/ci/
         run: python3 .github/scripts/test_summary.py build/test-results/test build/ci/tests.json build/ci/test.log
 
       # Hands the test list and Gradle's own test report (a small website) to
@@ -206,9 +204,16 @@ jobs:
         id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
+      # Adds its own section to the run's summary page.
       - name: Link to the dashboard
         run: |
-          echo "Dashboard: $SITE_URL/ci/" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Team dashboard"
+            echo ""
+            echo "The dashboard now shows this commit: $SITE_URL/ci/"
+            echo ""
+            echo "Gatorbotics Code Home (all team pages): $SITE_URL/"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # On pull requests: builds the same website, but only as a download, so you
   # can look at it before merging. Nothing is published.
@@ -250,3 +255,16 @@ jobs:
         with:
           name: website-preview
           path: _site
+
+      # Adds its own section to the run's summary page.
+      - name: Link to the dashboard
+        run: |
+          {
+            echo "## Team dashboard"
+            echo ""
+            echo "The team dashboard shows the results on \`main\`: $SITE_URL/ci/"
+            echo ""
+            echo "It does not show this run, because only \`main\` is published."
+            echo "To see this run as a dashboard, download \`website-preview\` under"
+            echo "**Artifacts** at the bottom of this page, unzip it, and open \`ci/index.html\`."
+          } >> "$GITHUB_STEP_SUMMARY"
