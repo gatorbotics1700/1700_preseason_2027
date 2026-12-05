@@ -7,6 +7,7 @@ import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.Constants;
 import frc.robot.Constants.ElevatorConstants;
 import frc.robot.util.LoopTimer;
 import frc.robot.util.TunableGains;
@@ -28,6 +29,12 @@ public class ElevatorSubsystem extends SubsystemBase {
 
   // A bit more than Motion Magic can stop short by, so it always switches to the gentle push.
   private static final double LANDING_SLACK_METERS = 0.005;
+
+  // The 3D pose logs are written every loop (about 0.75 MB a minute), so skip them when off.
+  // Not static: reading Constants.currentMode needs WPILib started, and the 3D model tests call
+  // componentPoses() without starting it.
+  private final boolean log3dPoses =
+      shouldLog3dPoses(Constants.currentMode, ElevatorConstants.ENABLED_ON_REAL_ROBOT);
 
   private final ElevatorIO io;
   private final ElevatorIOInputsAutoLogged inputs = new ElevatorIOInputsAutoLogged();
@@ -194,11 +201,21 @@ public class ElevatorSubsystem extends SubsystemBase {
     Logger.recordOutput("Mech/Elevator/ControlMode", mode.name());
     Logger.recordOutput("Mech/Elevator/Homed", homed);
     Logger.recordOutput("Mech/Elevator/AtGoal", atGoal());
-    Logger.recordOutput("Mech/Elevator/ComponentPoses", componentPoses(heightMeters));
-    Logger.recordOutput("Mech/Elevator/ComponentPosesGoal", componentPoses(goalMeters));
+    if (log3dPoses) {
+      Logger.recordOutput("Mech/Elevator/ComponentPoses", componentPoses(heightMeters));
+      Logger.recordOutput("Mech/Elevator/ComponentPosesGoal", componentPoses(goalMeters));
+    }
   }
 
-  /** 3D model poses for a carriage height: stage 1 rises 1 / RIGGING_RATIO as far. */
+  /** True unless this is a real robot with no elevator: then there is nothing to draw. */
+  static boolean shouldLog3dPoses(Constants.Mode mode, boolean enabledOnRealRobot) {
+    return mode != Constants.Mode.REAL || enabledOnRealRobot;
+  }
+
+  /**
+   * 3D model poses for a carriage height: stage 1 rises 1 / RIGGING_RATIO as far. Not only for the
+   * simulator: a real robot logs them too, so AdvantageScope can show a match log in 3D.
+   */
   public static Pose3d[] componentPoses(double carriageHeightMeters) {
     double stage1HeightMeters = carriageHeightMeters / ElevatorConstants.RIGGING_RATIO;
     Pose3d stage1 = new Pose3d(0, 0, stage1HeightMeters, new Rotation3d());

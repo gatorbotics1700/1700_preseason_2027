@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import edu.wpi.first.hal.HAL;
 import edu.wpi.first.wpilibj.simulation.DriverStationSim;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import frc.robot.Constants;
 import frc.robot.subsystems.mech.ElevatorIOSim.Request;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -305,6 +306,15 @@ public class ElevatorSubsystemTest {
     elevator.periodic();
     assertEquals(2, io.getGainUpdates());
     assertEquals(60, io.getLastKp(), DELTA);
+  }
+
+  /** The 3D poses are logged everywhere except on a real robot that has no elevator. */
+  @Test
+  public void posesNotLoggedOnRealRobotWithoutElevator() {
+    assertFalse(ElevatorSubsystem.shouldLog3dPoses(Constants.Mode.REAL, false));
+    assertTrue(ElevatorSubsystem.shouldLog3dPoses(Constants.Mode.REAL, true));
+    assertTrue(ElevatorSubsystem.shouldLog3dPoses(Constants.Mode.SIM, false));
+    assertTrue(ElevatorSubsystem.shouldLog3dPoses(Constants.Mode.REPLAY, false));
   }
 
   /** Types kP on the pretend dashboard. */
