@@ -82,14 +82,15 @@ jobs:
           ./gradlew spotlessCheck 2>&1 | tee build/ci/format.log
 
       # Runs even when the formatting check failed, so one run shows both.
-      # "-x test" leaves the tests out. The Test Code job runs them.
+      # Building does not run the tests (see the rule next to "test {" in
+      # build.gradle). The Test Code job runs them.
       - name: Compile the code
         id: compile
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           mkdir -p build/ci
-          ./gradlew build -x test 2>&1 | tee build/ci/compile.log
+          ./gradlew build 2>&1 | tee build/ci/compile.log
 
       # Picks the badly formatted files and the compile errors out of the two
       # saved files, and writes the Build Code section of the run's summary
@@ -120,7 +121,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # Runs the tests (where tests are turned on in build.gradle).
+      # Runs the tests.
       - name: Run the tests
         run: |
           set -o pipefail

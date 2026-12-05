@@ -6,8 +6,7 @@ its hardware layer (IO).
 
 This is the simplest shape: one TalonFX motor run at a speed, like a roller.
 It builds, but it is not added to RobotContainer, so it never runs on the
-robot. Its tests run on branches where tests are turned on (see "Tests" in
-CLAUDE.md; they are not turned on in main yet).
+robot. Its tests run with WPILib: Test Robot Code (see "Tests" in CLAUDE.md).
 
 ## The files
 
@@ -61,8 +60,8 @@ already exist, and copying over them would replace the real code.
    - the CAN ID goes in the config file, read by Constants.java
    - the current limits go in Constants.java
    Use the snippets below.
-7. Run WPILib: Build Robot Code. If tests are turned on in your branch, also
-   run WPILib: Test Robot Code; your copied tests should pass.
+7. Run WPILib: Build Robot Code, then WPILib: Test Robot Code; your copied
+   tests should pass.
 8. Then follow the steps in CLAUDE.md, and fill in the other TODOs.
 
 ## Snippet: Constants.java
@@ -106,6 +105,20 @@ The real intake version:
     mech.intake_left_roller_can_id=8
     mech.intake_right_roller_can_id=11
     ...
+
+## Next: physics, a 3D view and log checks
+
+Once your mechanism works with TemplateIOSim and its tests pass, follow
+docs/3d-sim-workflow.md. It adds, in this order:
+
+- a physics simulator (`<Name>IOSimPhysics`) that runs your real motor code,
+  so the mechanism moves in the simulator
+- a 3D view in AdvantageScope (one pose per moving part, and a model)
+- a demo auto checked by `./gradlew simSmoke`
+- log checks that also run on match logs (`./gradlew diagnoseLog`)
+
+The elevator (branch mentors/szymon/elevator-prototype) has all of these. Use it as the
+example, the way the intake is the example for this template.
 
 ## Known gaps
 

@@ -211,8 +211,7 @@ def write_github_summary(tests, counts, compile_errors, unreadable_files):
         )
         lines.append("")
     elif not compile_errors:
-        lines.append("Either the build stopped before the tests, or tests are not turned on")
-        lines.append("in `build.gradle` on this branch.")
+        lines.append("Either the code did not compile, or Gradle found no tests to run.")
         lines.append("")
 
     if compile_errors:
