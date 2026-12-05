@@ -28,3 +28,11 @@ Every pull request into `main`, and every commit on `main`, runs two checks on G
 - **Test Code** (`WPILib: Test Robot Code`): do the tests pass?
 
 If one fails, open the run from the pull request's **Checks** tab. Its summary page lists what failed, with a link to the line of code.
+
+**You'll get an email from GitHub when a check fails on something you pushed.** That's normal. Open the link in the email. The summary page says what failed and links to the line of code. Checks that pass don't send anything.
+
+If you'd rather see failures on GitHub than in your inbox:
+
+1. Open https://github.com/settings/notifications
+2. Scroll to **System**, then **Actions**.
+3. Untick **Email** and keep **On GitHub**. Leave **Only notify for failed workflows** ticked.
