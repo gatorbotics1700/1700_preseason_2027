@@ -729,6 +729,10 @@ def main():
     tests = load_tests(arguments.tests)
     entry = make_entry(tests, load_build_details(arguments.build))
     old_history = load_old_history(arguments.history_file, site_url, arguments.will_publish)
+    if arguments.will_publish:
+        # The live dashboard follows one branch (main). Results from any other
+        # branch, such as a test publish, are dropped here.
+        old_history = [old for old in old_history if old.get("branch") == entry["branch"]]
     history = add_to_history(old_history, entry)
 
     # Start from an empty folder so files from an older build cannot linger.
