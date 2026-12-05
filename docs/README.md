@@ -9,7 +9,12 @@ GitHub does this by itself each time a change lands on `main`. It takes about tw
 ## How to add a page
 
 1. Put your HTML file in this folder, or in a folder inside it. Use a folder per topic, for example `docs/elevator/`.
-2. Give the file a `<title>`. The home page lists every page by its title.
+2. Give the file a `<title>` and, if you like, a one-line description. The home page shows a card for every page with both. They go inside `<head>`:
+
+   ```html
+   <title>Elevator guide</title>
+   <meta name="description" content="How the elevator simulation works.">
+   ```
 3. Commit it on your branch and open a pull request, like any other change.
 4. After the pull request merges into `main`, the page is live.
 
