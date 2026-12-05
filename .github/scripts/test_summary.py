@@ -202,7 +202,7 @@ def headline(counts, compile_errors):
     return "## Test Code: ✅ %d passed" % counts["passed"]
 
 
-def write_github_summary(tests, counts, compile_errors, unreadable_files, dashboard_url):
+def write_github_summary(tests, counts, compile_errors, unreadable_files):
     """Writes the Test Code section of the run's summary page: failed tests first."""
     lines = [headline(counts, compile_errors), "", "On your computer: `WPILib: Test Robot Code`", ""]
     if counts["total"] > 0:
@@ -233,8 +233,6 @@ def write_github_summary(tests, counts, compile_errors, unreadable_files, dashbo
 
     if unreadable_files:
         lines += ["Could not read these result files: " + ", ".join(unreadable_files), ""]
-    if dashboard_url:
-        lines += ["Team dashboard (results on `main`): " + dashboard_url, ""]
     write_summary(lines)
 
 
@@ -252,7 +250,7 @@ def main():
     with open(output_path, "w", encoding="utf-8") as output_file:
         json.dump({"counts": counts, "tests": tests, "compile_errors": compile_errors}, output_file, indent=1)
 
-    write_github_summary(tests, counts, compile_errors, unreadable_files, os.environ.get("DASHBOARD_URL", ""))
+    write_github_summary(tests, counts, compile_errors, unreadable_files)
 
 
 main()
