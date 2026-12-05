@@ -28,6 +28,8 @@ Before asking for review, run code tests, then smoke test sim. Both must end wit
    the build team; until then, mark them `TUNED, NOT DERIVED`.
 2. **Poses.** Log one `Pose3d` per moving part as `Mech/<Name>/ComponentPoses` (and
    `ComponentPosesGoal` for a see-through ghost at the goal). Test the math.
+   These are written every loop, so skip them on a real robot that does not have the mechanism
+   (see `shouldLog3dPoses` in `ElevatorSubsystem`).
 3. **3D model.** A folder in `ascope_assets/` with `config.json`, `model.glb` (the robot) and
    `model_0.glb`, `model_1.glb`... (one per pose). No CAD yet? Build boxes from your constants with
    `view3d/Glb`, in a test that keeps them in sync with `view3d/ModelFiles`. CAD later? Export
