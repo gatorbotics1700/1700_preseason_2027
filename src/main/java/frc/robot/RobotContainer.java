@@ -76,6 +76,8 @@ public class RobotContainer {
   private final IntakeSubsystem intakeSubsystem = new IntakeSubsystem();
   private final ShooterSubsystem shooterSubsystem = new ShooterSubsystem();
   private final TurretSubsystem turretSubsystem = new TurretSubsystem();
+  // Built once: the scheduler runs a subsystem's periodic() every loop on its own.
+  private final HubTrackerSubsystem hubTracker = new HubTrackerSubsystem();
 
   // Controllers
   private CommandXboxController controller = null; // port 0
@@ -1067,8 +1069,6 @@ public class RobotContainer {
   }
 
   public void periodic() {
-    HubTrackerSubsystem hubTracker = new HubTrackerSubsystem();
-
     robotContainerLogs();
 
     // multiStepAutoChooser.updateChooserOptions();
