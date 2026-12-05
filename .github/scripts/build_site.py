@@ -566,8 +566,8 @@ def test_section_html(entry, tests):
     if entry["test"] == "success":
         # Say this plainly, so nobody reads "nothing failed" as "all good".
         return body + (
-            '<div class="card muted">No tests ran. Tests are turned on by the '
-            "<code>test { ... }</code> block in <code>build.gradle</code>.</div>"
+            '<div class="card muted">No tests ran. Check the <code>test { ... }</code> block in '
+            "<code>build.gradle</code>, and that the test files are in <code>src/test/java</code>.</div>"
         )
     return body + '<div class="card muted">The tests did not run.</div>'
 
