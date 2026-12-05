@@ -94,6 +94,8 @@ The code must be easy for students to read. **Keep it simple.** Students have li
   - `WPILib: Simulate Robot Code`, then pick the Sim GUI, to run the simulator
 - **Build from the terminal (Mac):** `JAVA_HOME=~/wpilib/2026/jdk ./gradlew build --offline`. This builds, and runs the tests where they are turned on.
 - **Tests** live in `src/test/java/frc/robot/`. **On `main`, tests are compiled but not run yet:** the `test { ... }` block in `build.gradle` is commented out. The `intake-nidhi` branch turns them on (and runs each test class in its own fresh Java process, `forkEvery = 1`). Don't turn them on in another branch without asking a mentor; the team will decide when to turn them on for everyone.
+- **Checks on GitHub (CI):** `.github/workflows/ci.yml` runs a format check, the build and the tests on every pull request into `main` and every commit on `main`. Results for `main` are on the dashboard: https://gatorbotics1700.github.io/1700_preseason_2027/ci/
+- **Team web pages:** any HTML file under `docs/` on `main` is published at https://gatorbotics1700.github.io/1700_preseason_2027/ with the same folder path. See `docs/README.md`.
 - **Don't touch** other mechanisms, the `RobotContainer` layout, or anything outside the person's mechanism unless they ask.
 - **Delete superseded in-between code** (old tests, temporary helpers). Don't keep it around. For large pieces of **working robot code** that is being replaced, ask first. The team may want an archive tag.
 
@@ -233,7 +235,7 @@ This is the short student version. The long mentor version is in `mechanism-chec
 
 **Prove it works**
 - [ ] It runs in the simulator on a laptop.
-- [ ] The robot still starts (smoke test), and all tests pass. (The repo has no CI yet, so run `WPILib: Test Robot Code` before asking for review.)
+- [ ] The robot still starts (smoke test), and all tests pass. (GitHub checks every pull request, but run `WPILib: Test Robot Code` yourself first. It is faster than waiting for GitHub.)
 - [ ] A few small tests cover the math and each alert.
 
 **Hand it off**
