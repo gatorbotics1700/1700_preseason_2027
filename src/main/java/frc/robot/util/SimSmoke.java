@@ -27,7 +27,7 @@ public class SimSmoke {
   private static final String AUTO_OUTPUT = "SimSmoke/Auto";
   public static final String AUTO_LOG_KEY = "/RealOutputs/" + AUTO_OUTPUT;
 
-  private static final String DEFAULT_AUTO = "B LN-PL";
+  private static final String DEFAULT_AUTO = "Elevator Demo";
   // The dashboard writes "selected"; the chooser answers in "active" with the auto it will run.
   private static final String AUTO_CHOOSER = "/SmartDashboard/Auto/PathPlanner Auto/";
 

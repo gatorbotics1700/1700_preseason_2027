@@ -50,8 +50,8 @@
     {
       "id": "autoName",
       "type": "promptString",
-      "description": "Auto to run, exactly as in the auto chooser. Press Enter for B LN-PL. A wrong name lists the autos.",
-      "default": "B LN-PL"
+      "description": "Auto to run, exactly as in the auto chooser. Press Enter for Elevator Demo. A wrong name lists the autos.",
+      "default": "Elevator Demo"
     },
     {
       "id": "logPath",

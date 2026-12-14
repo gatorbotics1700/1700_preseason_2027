@@ -97,7 +97,7 @@ The code must be easy for students to read. **Keep it simple.** Students have li
   - `WPILib: Simulate Robot Code`, then pick the Sim GUI, to run the simulator
 - **Build from the terminal (Mac):** `JAVA_HOME=~/wpilib/2026/jdk ./gradlew build --offline`. To run the tests, use `test` in place of `build`.
 - **Sim smoke and log checks:** in VS Code, Cmd+Shift+P > `Tasks: Run Task` > a `Gatorbotics:` task (`.vscode/tasks.json`). The same from a terminal (any OS; `gradlew.bat` on Windows):
-  - `./gradlew simSmoke` runs the whole robot in the simulator with no window, runs one auto (`-PsimSmokeAuto="<name>"`, default "B LN-PL"), then checks its log. It fails on any problem. Log and console: `logs/sim_smoke/`.
+  - `./gradlew simSmoke` runs the whole robot in the simulator with no window, runs one auto (`-PsimSmokeAuto="<name>"`, default "Elevator Demo"), then checks its log. It fails on any problem. Log and console: `logs/sim_smoke/`.
   - `./gradlew diagnoseLog -Plog=<file or folder>` runs the same checks on any log, such as a match log, and prints a report.
   - Before asking for review: tasks `Gatorbotics: Run code tests` and `Gatorbotics: Smoke test sim` (`./gradlew test simSmoke`). How it all fits: `docs/3d-sim-workflow.md`.
 - **Tests** live in `src/test/java/frc/robot/`. **Building does not run them.** `WPILib: Build Robot Code` (`./gradlew build`) only fixes spacing and compiles. `WPILib: Test Robot Code` (`./gradlew test`) runs the tests. A rule next to the `test { ... }` block in `build.gradle` keeps the two apart. Each test class runs in its own fresh Java process (`forkEvery = 1`).

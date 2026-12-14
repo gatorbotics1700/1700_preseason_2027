@@ -53,11 +53,11 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.Constants;
-import frc.robot.Constants.FieldCoordinates;
 import frc.robot.Constants.Mode;
 import frc.robot.Constants.TunerConstants;
 import frc.robot.Constants.VisionConstants;
 import frc.robot.subsystems.vision.Vision;
+import frc.robot.util.Calculations;
 import frc.robot.util.LocalADStarAK;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -147,6 +147,10 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
   private boolean shouldFaceTargetPoint = false;
   private Translation2d targetPoint = null;
   private boolean slowDrive;
+
+  // TODO these are arbitary testing points, change as needed
+  private static final Translation2d RED_TARGET_POINT = new Translation2d(13, 4.026);
+  private static final Translation2d BLUE_TARGET_POINT = new Translation2d(4.5, 4.026);
 
   private static final double TRANSLATION_kP = 2.5;
   private static final double ROTATION_kP = 0.1;
@@ -274,11 +278,6 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
       // Apply update
       poseEstimator.updateWithTime(sampleTimestamps[i], rawGyroRotation, modulePositions);
     }
-
-    Rotation2d hubAngle = getDesiredHubAngle();
-    Logger.recordOutput(
-        "Drive/Desired Drivetrain Angle to Hub (Degrees)",
-        hubAngle != null ? hubAngle.getDegrees() : Double.NaN);
 
     // Back-compat key for existing dashboards/logs (this is NOT the hub angle; it's the drive's
     // active desired angle used by auto-rotation/pathing features).
@@ -496,10 +495,6 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
     return targetPose;
   }
 
-  public Rotation2d angleToPoint(double deltaX, double deltaY) {
-    return new Rotation2d(Math.atan2(deltaY, deltaX));
-  }
-
   public void enableTargetPointFacing() {
     Translation2d allianceTargetPoint = getAllianceTargetPoint();
     if (allianceTargetPoint != null) {
@@ -509,26 +504,11 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
     }
   }
 
-  /** Returns the drivetrain angle that would point at the alliance hub (for logging/shot math). */
-  public Rotation2d getDesiredHubAngle() {
-    Translation2d hub = getAllianceTargetPoint();
-    if (hub == null) {
-      return null;
-    }
-
-    Pose2d currentPose = getPose();
-    double deltaX = hub.getX() - currentPose.getX();
-    double deltaY = hub.getY() - currentPose.getY();
-    Rotation2d angle = angleToPoint(deltaX, deltaY);
-
-    return angle;
-  }
-
   private Translation2d getAllianceTargetPoint() {
     if (DriverStation.getAlliance().isPresent()) {
       return DriverStation.getAlliance().get() == Alliance.Red
-          ? FieldCoordinates.RED_HUB.toTranslation2d()
-          : FieldCoordinates.BLUE_HUB.toTranslation2d();
+          ? RED_TARGET_POINT
+          : BLUE_TARGET_POINT;
     }
     return null;
   }
@@ -551,10 +531,7 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
           Pose2d currentPose = getPose();
           double deltaX = targetPoint.getX() - currentPose.getX();
           double deltaY = targetPoint.getY() - currentPose.getY();
-          // if (RobotConfigLoader.getSerialNumber().equals(RobotConfigLoader.NILE_SERIAL)) {
-          //   return angleToPoint(deltaX, deltaY).plus(Rotation2d.fromDegrees(90));
-          // }
-          return angleToPoint(deltaX, deltaY);
+          return Calculations.angleToPoint(deltaX, deltaY);
         };
   }
 
@@ -615,20 +592,4 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
     }
     return error;
   }
-
-  //   public void updateAutoPid() {
-  //     AutoBuilder.configure(
-  //         this::getPose,
-  //         this::setPose,
-  //         this::getChassisSpeeds,
-  //         this::runVelocity,
-  //         new PPHolonomicDriveController(
-  //             new PIDConstants(pathKp.get(), 0, pathKd.get()),
-  //             new PIDConstants(pathRotationKp.get(), 0, 0)),
-  //         PP_CONFIG,
-  //         () ->
-  //             false, // Disable alliance flipping - tag poses are already in correct coordinate
-  // system
-  //         this);
-  //   }
 }

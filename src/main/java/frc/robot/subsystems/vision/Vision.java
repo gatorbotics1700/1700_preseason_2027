@@ -30,7 +30,6 @@ import edu.wpi.first.units.measure.Distance;
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import frc.robot.Constants.IntakeConstants;
 import frc.robot.Constants.VisionConstants;
 import frc.robot.subsystems.vision.VisionIO.PoseObservationType;
 import frc.robot.util.Calculations;
@@ -138,14 +137,13 @@ public class Vision extends SubsystemBase {
     }
     double deltaX = fuelPose.getX() - robotPose3d.getX();
     double deltaY = fuelPose.getY() - robotPose3d.getY();
-    // determine desired rotation based on where the intake is
+    // desired rotation is arbitrary because the fuel has no inherent rotation, currently faces the
+    // robot towards the fuel
     fuelPose =
         new Pose2d(
             fuelPose.getMeasureX(),
             fuelPose.getMeasureY(),
-            Calculations.angleToPoint(deltaX, deltaY)
-                .rotateBy(
-                    new Rotation2d(Math.toRadians(-IntakeConstants.ROBOT_TO_INTAKE_YAW_DEGREES))));
+            Calculations.angleToPoint(deltaX, deltaY));
     return fuelPose;
   }
 

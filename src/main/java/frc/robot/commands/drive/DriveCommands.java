@@ -13,6 +13,9 @@
 
 package frc.robot.commands.drive;
 
+import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.path.PathConstraints;
+import com.pathplanner.lib.path.PathPlannerPath;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.filter.SlewRateLimiter;
@@ -20,20 +23,25 @@ import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
+import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import frc.robot.subsystems.drive.Drive;
+import frc.robot.util.Calculations;
+import java.io.IOException;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
+import org.json.simple.parser.ParseException;
 import org.littletonrobotics.junction.Logger;
 
 public class DriveCommands {
@@ -401,5 +409,69 @@ public class DriveCommands {
     double[] positions = new double[4];
     Rotation2d lastAngle = new Rotation2d();
     double gyroDelta = 0.0;
+  }
+
+  public static Command driveToPath(String pathName) throws IOException, ParseException {
+    // TODO use unified constant pathconstraints instead of redefining every time
+    PathConstraints constraints =
+        new PathConstraints(8, 8, Units.degreesToRadians(700), Units.degreesToRadians(1000));
+
+    Command pathToFollow =
+        AutoBuilder.pathfindThenFollowPath(PathPlannerPath.fromPathFile(pathName), constraints);
+    return pathToFollow.withName(pathName);
+  }
+
+  public static class PointAtTargetCommand extends Command {
+    private static final int REQUIRED_ON_TARGET_CYCLES = 5;
+    private final Drive drive;
+    private Translation3d target;
+    private int onTargetCycles;
+    private Rotation2d desiredAngle;
+
+    public PointAtTargetCommand(Drive drive, Translation3d target) {
+      setName("PointAtTarget");
+      this.drive = drive;
+      this.target = target;
+      addRequirements(drive);
+    }
+
+    @Override
+    public void initialize() {
+      onTargetCycles = 0;
+    }
+
+    @Override
+    public void execute() {
+      Logger.recordOutput("PointAtTargetCommand/isRunning", true);
+
+      double deltaX = target.getX() - drive.getPose().getX();
+      double deltaY = target.getY() - drive.getPose().getY();
+      desiredAngle = Calculations.angleToPoint(deltaX, deltaY);
+
+      drive.driveToPose(new Pose2d(drive.getPose().getTranslation(), desiredAngle));
+      Logger.recordOutput("PointAtHub/current angle", drive.getPose().getRotation().getDegrees());
+      Logger.recordOutput("PointAtHub/desired angle", desiredAngle.getDegrees());
+    }
+
+    @Override
+    public void end(boolean interrupted) {
+      Logger.recordOutput("PoinAtTargetCommand/isRunning", false);
+      drive.stop();
+    }
+
+    @Override
+    public boolean isFinished() {
+      boolean atDesiredRotation =
+          drive.calculateRotationError(
+                  drive.getPose().getRotation().getDegrees(), desiredAngle.getDegrees())
+              == 0.0;
+      Logger.recordOutput(
+          "PoinAtTargetCommand/error",
+          drive.calculateRotationError(
+              drive.getPose().getRotation().getDegrees(), desiredAngle.getDegrees()));
+
+      onTargetCycles = atDesiredRotation ? onTargetCycles + 1 : 0;
+      return onTargetCycles >= REQUIRED_ON_TARGET_CYCLES;
+    }
   }
 }
