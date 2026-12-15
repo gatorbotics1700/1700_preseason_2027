@@ -34,7 +34,6 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.Matrix;
 import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
 import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.geometry.Twist2d;
@@ -55,7 +54,6 @@ import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.Constants;
 import frc.robot.Constants.Mode;
 import frc.robot.Constants.TunerConstants;
-import frc.robot.Constants.VisionConstants;
 import frc.robot.subsystems.vision.Vision;
 import frc.robot.util.Calculations;
 import frc.robot.util.LocalADStarAK;
@@ -68,7 +66,6 @@ import org.ironmaple.simulation.drivesims.configs.DriveTrainSimulationConfig;
 import org.ironmaple.simulation.drivesims.configs.SwerveModuleSimulationConfig;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.Logger;
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
 
 public class Drive extends SubsystemBase implements Vision.VisionConsumer {
   // TunerConstants doesn't include these constants, so they are declared locally
@@ -158,12 +155,7 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
   private final double ROTATION_MIN_SPEED = 0.3;
   private final double TRANSLATION_MAX_SPEED = 1.8;
 
-  private static final LoggedNetworkNumber pathKp =
-      new LoggedNetworkNumber("/Tuning/Drive/kP", 10.0);
-  private static final LoggedNetworkNumber pathKd =
-      new LoggedNetworkNumber("/Tuning/Drive/kD", 0.2);
-  private static final LoggedNetworkNumber pathRotationKp =
-      new LoggedNetworkNumber("/Tuning/Drive/RotationkP", 15);
+  private static final double DISTANCE_DEADBAND_METERS = 0.06;
 
   public Drive(
       GyroIO gyroIO,
@@ -223,9 +215,6 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
 
   @Override
   public void periodic() {
-    Logger.recordOutput(
-        "Vision/Robot to Camera 1",
-        new Pose3d(getPose()).transformBy(VisionConstants.ROBOT_TO_CAMERA_1));
     odometryLock.lock(); // Prevents odometry updates while reading data
     gyroIO.updateInputs(gyroInputs);
     Logger.processInputs("Drive/Gyro", gyroInputs);
@@ -577,7 +566,7 @@ public class Drive extends SubsystemBase implements Vision.VisionConsumer {
 
   public double calculateDistanceError(double currentValue, double desiredValue) {
     double error = desiredValue - currentValue;
-    if (Math.abs(error) < VisionConstants.DISTANCE_DEADBAND_METERS) { // Stop if within deadband
+    if (Math.abs(error) < DISTANCE_DEADBAND_METERS) { // Stop if within deadband
       error = 0.0;
     }
     return error;

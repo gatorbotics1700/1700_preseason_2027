@@ -363,7 +363,7 @@ public final class Constants {
     public static final AprilTagFieldLayout APRIL_TAG_LAYOUT =
         AprilTagFieldLayout.loadField(AprilTagFields.kDefaultField);
 
-// Basic filtering thresholds
+    // Basic filtering thresholds
     public static double MAX_AMBIGUITY = RobotConfigLoader.getDouble("photonvision.max_ambiguity");
     public static double MAX_Z_ERROR = RobotConfigLoader.getDouble("photonvision.max_z_error");
 
@@ -373,6 +373,85 @@ public final class Constants {
         RobotConfigLoader.getDouble("photonvision.linear_std_dev_baseline"); // Meters
     public static double ANGULAR_STD_DEV_BASELINE =
         RobotConfigLoader.getDouble("photonvision.angular_std_dev_baseline"); // Radians
+
+    // How many cameras this robot has. Robots differ, so each config file sets its own count,
+    // then lists one numbered block of keys per camera (0, 1, 2, ...).
+    public static final int NUMBER_OF_CAMERAS =
+        RobotConfigLoader.getInt("photonvision.camera.count");
+
+    // Camera names, must match names configured on coprocessor. Index i is camera i.
+    public static final String[] CAMERA_NAMES = loadCameraNames();
+
+    // Where each camera sits on the robot. Index i is camera i.
+    public static final Transform3d[] ROBOT_TO_CAMERA_TRANSFORMS_ARRAY = loadCameraTransforms();
+
+    // Standard deviation multipliers for each camera. Index i is camera i.
+    // (Adjust to trust some cameras more than others)
+    public static final double[] CAMERA_STD_DEV_FACTORS = loadCameraStdDevFactors();
+
+    // Multipliers to apply for PhotonVision multitag observations
+    public static double LINEAR_STD_DEV_MULTITAG_FACTOR =
+        RobotConfigLoader.getDouble(
+            "photonvision.linear_std_dev_multitag_factor"); // More stable than single tag
+    public static double ANGULAR_STD_DEV_MULTITAG_FACTOR =
+        RobotConfigLoader.getDouble("photonvision.angular_std_dev_multitag_factor");
+
+    public static final double OBJECT_DETECTION_TARGET_ANGLE_SCALAR =
+        1.28054; // see comment in getDetectedObjectPose() in Vision.java
+
+    /** Reads each camera's name from the config file, for example photonvision.camera.0.name. */
+    private static String[] loadCameraNames() {
+      String[] names = new String[NUMBER_OF_CAMERAS];
+      for (int i = 0; i < NUMBER_OF_CAMERAS; i++) {
+        names[i] = RobotConfigLoader.getString("photonvision.camera." + i + ".name");
+      }
+      return names;
+    }
+
+    /** Reads where each camera sits, for example photonvision.robot_to_camera_0.x_meters. */
+    private static Transform3d[] loadCameraTransforms() {
+      Transform3d[] transforms = new Transform3d[NUMBER_OF_CAMERAS];
+      for (int i = 0; i < NUMBER_OF_CAMERAS; i++) {
+        String prefix = "photonvision.robot_to_camera_" + i + ".";
+        transforms[i] =
+            createRobotToCameraTransform(
+                RobotConfigLoader.getDouble(prefix + "x_meters"),
+                RobotConfigLoader.getDouble(prefix + "y_meters"),
+                RobotConfigLoader.getDouble(prefix + "z_meters"),
+                RobotConfigLoader.getDouble(prefix + "roll_degrees"),
+                RobotConfigLoader.getDouble(prefix + "pitch_degrees"),
+                RobotConfigLoader.getDouble(prefix + "yaw_degrees"));
+      }
+      return transforms;
+    }
+
+    /** Reads how much to trust each camera, for example photonvision.camera0_std_dev_factor. */
+    private static double[] loadCameraStdDevFactors() {
+      double[] factors = new double[NUMBER_OF_CAMERAS];
+      for (int i = 0; i < NUMBER_OF_CAMERAS; i++) {
+        factors[i] = RobotConfigLoader.getDouble("photonvision.camera" + i + "_std_dev_factor");
+      }
+      return factors;
+    }
+
+    /** Turns a camera's position and angles into the robot-to-camera transform. */
+    public static Transform3d createRobotToCameraTransform(
+        double xMeters,
+        double yMeters,
+        double zMeters,
+        double rollDegrees,
+        double pitchDegrees,
+        double yawDegrees) {
+      // Apply yaw first, then roll and pitch around the camera's own turned axes.
+      Pose3d rotation =
+          new Pose3d(new Translation3d(), new Rotation3d(0, 0, Math.toRadians(yawDegrees)));
+      rotation =
+          rotation.transformBy(
+              new Transform3d(
+                  new Translation3d(),
+                  new Rotation3d(Math.toRadians(rollDegrees), Math.toRadians(pitchDegrees), 0)));
+      return new Transform3d(xMeters, yMeters, zMeters, rotation.getRotation());
+    }
   }
 
   /** REV PDH / CTRE PDP CAN ID and logging. */

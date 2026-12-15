@@ -48,6 +48,8 @@ public interface VisionIO {
 
   default void updateInputs(VisionIOInputs inputs) {}
 
+  // TODO (2026-12-14): delete this. It makes a new PhotonCamera on every call, and only
+  // Vision.getDetectedObjectPose() uses it. See the TODOs there.
   default PhotonCamera getCamera() {
     return new PhotonCamera("");
   }

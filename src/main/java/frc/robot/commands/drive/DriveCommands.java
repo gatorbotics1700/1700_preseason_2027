@@ -449,13 +449,14 @@ public class DriveCommands {
       desiredAngle = Calculations.angleToPoint(deltaX, deltaY);
 
       drive.driveToPose(new Pose2d(drive.getPose().getTranslation(), desiredAngle));
-      Logger.recordOutput("PointAtHub/current angle", drive.getPose().getRotation().getDegrees());
-      Logger.recordOutput("PointAtHub/desired angle", desiredAngle.getDegrees());
+      Logger.recordOutput(
+          "PointAtTarget/current angle", drive.getPose().getRotation().getDegrees());
+      Logger.recordOutput("PointAtTarget/desired angle", desiredAngle.getDegrees());
     }
 
     @Override
     public void end(boolean interrupted) {
-      Logger.recordOutput("PoinAtTargetCommand/isRunning", false);
+      Logger.recordOutput("PointAtTargetCommand/isRunning", false);
       drive.stop();
     }
 
@@ -466,7 +467,7 @@ public class DriveCommands {
                   drive.getPose().getRotation().getDegrees(), desiredAngle.getDegrees())
               == 0.0;
       Logger.recordOutput(
-          "PoinAtTargetCommand/error",
+          "PointAtTargetCommand/error",
           drive.calculateRotationError(
               drive.getPose().getRotation().getDegrees(), desiredAngle.getDegrees()));
 

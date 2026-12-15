@@ -44,6 +44,7 @@ import frc.robot.subsystems.mech.ElevatorIOSimPhysics;
 import frc.robot.subsystems.mech.ElevatorIOTalonFX;
 import frc.robot.subsystems.mech.ElevatorSubsystem;
 import frc.robot.subsystems.vision.Vision;
+import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOPhotonVision;
 import frc.robot.subsystems.vision.VisionIOPhotonVisionSim;
 import frc.robot.util.CommandSimMacXboxController;
@@ -95,13 +96,7 @@ public class RobotContainer {
                 new ModuleIOTalonFX(TunerConstants.BackLeft),
                 new ModuleIOTalonFX(TunerConstants.BackRight),
                 (pose) -> {});
-        vision =
-            new Vision(
-                drive,
-                new VisionIOPhotonVision(
-                    VisionConstants.CAMERA_0_NAME, VisionConstants.ROBOT_TO_CAMERA_0),
-                new VisionIOPhotonVision(
-                    VisionConstants.CAMERA_1_NAME, VisionConstants.ROBOT_TO_CAMERA_1));
+        vision = new Vision(drive, createRealCameras());
         elevatorSubsystem =
             new ElevatorSubsystem(
                 ElevatorConstants.ENABLED_ON_REAL_ROBOT
@@ -119,17 +114,7 @@ public class RobotContainer {
                 new ModuleIOSim(TunerConstants.BackLeft),
                 new ModuleIOSim(TunerConstants.BackRight),
                 (pose) -> {});
-        vision =
-            new Vision(
-                drive,
-                new VisionIOPhotonVisionSim(
-                    VisionConstants.CAMERA_0_NAME,
-                    VisionConstants.ROBOT_TO_CAMERA_0,
-                    drive::getPose),
-                new VisionIOPhotonVisionSim(
-                    VisionConstants.CAMERA_1_NAME,
-                    VisionConstants.ROBOT_TO_CAMERA_1,
-                    drive::getPose));
+        vision = new Vision(drive, createSimCameras(drive));
         drive.setPose(Constants.FieldCoordinates.SIM_START_POSE);
         elevatorSubsystem =
             new ElevatorSubsystem(new ElevatorIOSimPhysics(SIM_ELEVATOR_START_HEIGHT_METERS));
@@ -186,6 +171,31 @@ public class RobotContainer {
     // autoChooser.addOption(
     // "Drive Simple FF Characterization",
     // DriveCommands.feedforwardCharacterization(drive));
+  }
+
+  /** Builds one real PhotonVision camera for each camera listed in the config file. */
+  private VisionIO[] createRealCameras() {
+    VisionIO[] cameras = new VisionIO[VisionConstants.NUMBER_OF_CAMERAS];
+    for (int i = 0; i < cameras.length; i++) {
+      cameras[i] =
+          new VisionIOPhotonVision(
+              VisionConstants.CAMERA_NAMES[i], VisionConstants.ROBOT_TO_CAMERA_TRANSFORMS_ARRAY[i]);
+    }
+    return cameras;
+  }
+
+  /** Builds one simulated camera for each camera listed in the config file. */
+  private VisionIO[] createSimCameras(Drive drive) {
+    VisionIO[] cameras = new VisionIO[VisionConstants.NUMBER_OF_CAMERAS];
+    for (int i = 0; i < cameras.length; i++) {
+      // The sim camera needs the robot's pose to work out which tags it can see.
+      cameras[i] =
+          new VisionIOPhotonVisionSim(
+              VisionConstants.CAMERA_NAMES[i],
+              VisionConstants.ROBOT_TO_CAMERA_TRANSFORMS_ARRAY[i],
+              drive::getPose);
+    }
+    return cameras;
   }
 
   /**
@@ -477,8 +487,5 @@ public class RobotContainer {
 
     // Log if commands are running
     Logger.recordOutput("Commands/DriveCommandActive", driveCmd != null);
-    Logger.recordOutput(
-        "Commands/DriveToFuelActive",
-        driveCmd != null ? driveCmd.getName().equals("DriveToFuel") : false);
   }
 }
