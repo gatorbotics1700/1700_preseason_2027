@@ -81,11 +81,21 @@ public class RobotContainer {
 
   /** Null when {@link Constants.Mode#REPLAY} (no hardware). */
 
+  // Real robot, simulator or replay. Always Constants.currentMode on the robot; a test can pick
+  // REAL to build the real-hardware wiring on a laptop (RobotStartsTest).
+  private final Constants.Mode mode;
+
   /** The container for the robot. Contains subsystems, OI devices, and commands. */
   public RobotContainer() {
+    this(Constants.currentMode);
+  }
+
+  /** Builds the robot for one mode. Robot.java uses the constructor above; tests use this one. */
+  public RobotContainer(Constants.Mode mode) {
+    this.mode = mode;
 
     // Set up robot depending on mode
-    switch (Constants.currentMode) {
+    switch (mode) {
       case REAL:
         // Real robot, instantiate hardware IO implementations
         drive =
@@ -206,8 +216,7 @@ public class RobotContainer {
    */
   public void configureDriverButtonBindings() {
     if (DriverStation.isJoystickConnected(0)) {
-      if (Constants.currentMode == Constants.Mode.SIM
-          && System.getProperty("os.name").contains("Mac")) {
+      if (mode == Constants.Mode.SIM && System.getProperty("os.name").contains("Mac")) {
         controller = new CommandSimMacXboxController(0);
       } else {
         controller = new CommandXboxController(0);
@@ -245,21 +254,19 @@ public class RobotContainer {
 
   public void configureCodriverButtonBindings() {
     if (DriverStation.isJoystickConnected(1)) {
-      if (Constants.currentMode == Constants.Mode.SIM
-          && System.getProperty("os.name").contains("Mac")) {
+      if (mode == Constants.Mode.SIM && System.getProperty("os.name").contains("Mac")) {
         controller_two = new CommandSimMacXboxController(1);
       } else {
         controller_two = new CommandXboxController(1);
       }
 
-      if (Constants.currentMode == Constants.Mode.REAL) {}
+      if (mode == Constants.Mode.REAL) {}
     }
   }
 
   public void configureCompDriverButtonBindings() {
     if (DriverStation.isJoystickConnected(0)) {
-      if (Constants.currentMode == Constants.Mode.SIM
-          && System.getProperty("os.name").contains("Mac")) {
+      if (mode == Constants.Mode.SIM && System.getProperty("os.name").contains("Mac")) {
         controller = new CommandSimMacXboxController(0);
       } else {
         controller = new CommandXboxController(0);
@@ -298,8 +305,7 @@ public class RobotContainer {
   public void configureCompCodriverButtonBindings() {
     // TODO actually call this method
     if (DriverStation.isJoystickConnected(1)) {
-      if (Constants.currentMode == Constants.Mode.SIM
-          && System.getProperty("os.name").contains("Mac")) {
+      if (mode == Constants.Mode.SIM && System.getProperty("os.name").contains("Mac")) {
         controller_two = new CommandSimMacXboxController(1);
         // putting this here because it should only run when we're in sim!
 
@@ -312,8 +318,7 @@ public class RobotContainer {
   public void configureSysIdButtons() {
     CommandScheduler.getInstance().getActiveButtonLoop().clear();
     if (DriverStation.isJoystickConnected(1)) {
-      if (Constants.currentMode == Constants.Mode.SIM
-          && System.getProperty("os.name").contains("Mac")) {
+      if (mode == Constants.Mode.SIM && System.getProperty("os.name").contains("Mac")) {
         controller_two = new CommandSimMacXboxController(1);
         // putting this here because it should only run when we're in sim!
 
@@ -331,7 +336,7 @@ public class RobotContainer {
 
   /** Elevator controls: codriver D-pad picks a height and Back homes; arrow keys in the sim. */
   public void configureElevatorBindings() {
-    if (Constants.currentMode == Constants.Mode.SIM) {
+    if (mode == Constants.Mode.SIM) {
       configureElevatorSimKeys();
     }
     if (controller_two == null) {
@@ -443,8 +448,7 @@ public class RobotContainer {
   public void configureSystemCheckButtons() {
     CommandScheduler.getInstance().getActiveButtonLoop().clear();
     if (DriverStation.isJoystickConnected(1)) {
-      if (Constants.currentMode == Constants.Mode.SIM
-          && System.getProperty("os.name").contains("Mac")) {
+      if (mode == Constants.Mode.SIM && System.getProperty("os.name").contains("Mac")) {
         controller_two = new CommandSimMacXboxController(1);
         // putting this here because it should only run when we're in sim!
 

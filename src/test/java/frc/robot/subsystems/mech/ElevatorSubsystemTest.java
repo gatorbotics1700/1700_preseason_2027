@@ -12,12 +12,15 @@ import frc.robot.subsystems.mech.ElevatorIOSim.Request;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * Tests for the elevator's decisions, using ElevatorIOSim and calling periodic() directly. Expected
  * numbers are typed here, not read from ElevatorConstants, so an accidental change fails a test.
  */
+// "robot": guards code that runs on the real robot. ./gradlew robotTest runs only these.
+@Tag("robot")
 public class ElevatorSubsystemTest {
 
   private static final double DELTA = 1e-9;

@@ -26,6 +26,16 @@
       "problemMatcher": []
     },
     {
+      "label": "Gatorbotics: Run real-robot tests",
+      "detail": "Runs only the tests marked @Tag(\"robot\"): code that runs on the real robot. Must end with BUILD SUCCESSFUL.",
+      "type": "shell",
+      "command": "./gradlew",
+      "windows": { "command": ".\\gradlew.bat" },
+      "args": ["robotTest", "--offline"],
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
       "label": "Gatorbotics: Smoke test sim",
       "detail": "Runs an auto in the simulator with no window, then checks its log. Must end with BUILD SUCCESSFUL.",
       "type": "shell",

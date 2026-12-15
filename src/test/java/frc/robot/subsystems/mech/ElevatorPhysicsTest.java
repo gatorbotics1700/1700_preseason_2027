@@ -8,9 +8,12 @@ import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.wpilibj.simulation.ElevatorSim;
 import frc.robot.Constants.ElevatorConstants;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Feedforward constants must agree with the physics model the sim uses. */
+// "robot": guards code that runs on the real robot. ./gradlew robotTest runs only these.
+@Tag("robot")
 public class ElevatorPhysicsTest {
   private static final double DELTA = 1e-9;
   private static final DCMotor MOTOR = ElevatorIOSimPhysics.GEARBOX;

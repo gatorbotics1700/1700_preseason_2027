@@ -3,9 +3,12 @@ package frc.robot.util;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** LoopTimer is done after the limit in a row, and starts over when told or when false. */
+// "robot": guards code that runs on the real robot. ./gradlew robotTest runs only these.
+@Tag("robot")
 public class LoopTimerTest {
 
   /** Done on the 3rd loop in a row, not before. */

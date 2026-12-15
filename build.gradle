@@ -64,19 +64,6 @@ task(replayWatch, type: JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
 }
 
-// Generate shot lookup table JSON into src/main/deploy (runs on your computer).
-task(generateShotTable, type: JavaExec) {
-    dependsOn extractReleaseNative
-    mainClass = "frc.robot.util.shooting.ShotTableGenerator"
-    classpath = sourceSets.main.runtimeClasspath
-    workingDir(projectDir)
-    def jniRelease = file("$buildDir/jni/release")
-    systemProperty "java.library.path", jniRelease.absolutePath
-    environment "DYLD_LIBRARY_PATH", jniRelease.absolutePath
-    environment "LD_LIBRARY_PATH", jniRelease.absolutePath
-    args "--name", "AlectoHub"
-}
-
 // Check a robot log for problems: ./gradlew diagnoseLog -Plog=<file or folder> [-Pconsole=<file>]
 task(diagnoseLog, type: JavaExec) {
     dependsOn extractReleaseNative
@@ -183,6 +170,21 @@ test {
 // with "test" in its name was asked for.
 def testsRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains("test") }
 test.onlyIf { testsRequested }
+
+// Only the tests that guard code running on the real robot: ./gradlew robotTest
+// A test class joins by having @Tag("robot") above it. Skips the log-check and 3D-view tests.
+task(robotTest, type: Test) {
+    description = "Runs only the tests marked @Tag(\"robot\")."
+    group = "verification"
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags "robot"
+    }
+    systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    forkEvery = 1
+}
+wpi.java.configureTestTasks(robotTest)
 
 // Simulation configuration (e.g. environment variables).
 //
