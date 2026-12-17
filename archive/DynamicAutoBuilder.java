@@ -75,8 +75,7 @@ public class DynamicAutoBuilder {
         || x >= FieldCoordinates.RED_BUMP_AND_TRENCH_X;
   }
 
-  // /** Creates shooting command that shoots only when in alliance zone. */ //TODO: check what
-we
+  // /** Creates shooting command that shoots only when in alliance zone. */ //TODO: check what we
   // want to do with this
   // private Command createShootingWithZoneCheck() {
   //   return Commands.run(() -> shooterSubsystem.setShouldShoot(isInAllianceZone()))
@@ -106,8 +105,7 @@ we
   private Command loadPathCommand(String alliance, String from, String to) {
     String pathName = buildPathName(alliance, from, to);
     if (pathName == null) {
-      System.out.println("  Could not build path name for: " + alliance + " " + from + " to " +
-to);
+      System.out.println("  Could not build path name for: " + alliance + " " + from + " to " + to);
       return Commands.none();
     }
 

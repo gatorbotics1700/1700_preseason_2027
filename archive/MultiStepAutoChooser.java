@@ -136,8 +136,7 @@ public class MultiStepAutoChooser {
   }
 
   /**
-   * Combines destination type and side into a full destination name. Examples: - "Depot" +
-"Center"
+   * Combines destination type and side into a full destination name. Examples: - "Depot" + "Center"
    * = "DC" - "Depot" + "Left" = "DL" - "Fuel Pile Far" + "Center" = "Fuel Pile CF" - "Outpost" +
    * any = "Outpost" (side doesn't matter, can be empty/N/A)
    */
@@ -218,8 +217,7 @@ public class MultiStepAutoChooser {
     String firstDestination =
         combineDestination(firstDestinationTypeChooser.get(), firstDestinationSideChooser.get());
     String secondDestination =
-        combineDestination(secondDestinationTypeChooser.get(),
-secondDestinationSideChooser.get());
+        combineDestination(secondDestinationTypeChooser.get(), secondDestinationSideChooser.get());
     String thirdDestination =
         combineDestination(thirdDestinationTypeChooser.get(), thirdDestinationSideChooser.get());
 
@@ -229,10 +227,8 @@ secondDestinationSideChooser.get());
   }
 
   /**
-   * Returns the starting pose for the currently selected auto by loading the first path and
-reading
-   * its start pose. Use this to set odometry at auto start (e.g. in sim). Empty if no paths or
-path
+   * Returns the starting pose for the currently selected auto by loading the first path and reading
+   * its start pose. Use this to set odometry at auto start (e.g. in sim). Empty if no paths or path
    * file missing.
    */
   public Optional<Pose2d> getAutoStartPose() {
@@ -242,8 +238,7 @@ path
     String firstDestination =
         combineDestination(firstDestinationTypeChooser.get(), firstDestinationSideChooser.get());
     String secondDestination =
-        combineDestination(secondDestinationTypeChooser.get(),
-secondDestinationSideChooser.get());
+        combineDestination(secondDestinationTypeChooser.get(), secondDestinationSideChooser.get());
     String thirdDestination =
         combineDestination(thirdDestinationTypeChooser.get(), thirdDestinationSideChooser.get());
 
