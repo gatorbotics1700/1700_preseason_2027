@@ -27,22 +27,16 @@ import edu.wpi.first.wpilibj2.command.button.CommandGenericHID;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
-import frc.robot.Constants.ElevatorConstants;
 import frc.robot.Constants.TunerConstants;
 import frc.robot.Constants.VisionConstants;
 import frc.robot.commands.drive.DriveCommands;
 import frc.robot.commands.drive.DriveSystemsCheckCommands;
-import frc.robot.commands.mech.ElevatorCommands;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.GyroIO;
 import frc.robot.subsystems.drive.GyroIOPigeon2;
 import frc.robot.subsystems.drive.ModuleIO;
 import frc.robot.subsystems.drive.ModuleIOSim;
 import frc.robot.subsystems.drive.ModuleIOTalonFX;
-import frc.robot.subsystems.mech.ElevatorIO;
-import frc.robot.subsystems.mech.ElevatorIOSimPhysics;
-import frc.robot.subsystems.mech.ElevatorIOTalonFX;
-import frc.robot.subsystems.mech.ElevatorSubsystem;
 import frc.robot.subsystems.vision.Vision;
 import frc.robot.subsystems.vision.VisionIO;
 import frc.robot.subsystems.vision.VisionIOPhotonVision;
@@ -58,7 +52,6 @@ public class RobotContainer {
   // Subsystems
   private final Drive drive;
   private final Vision vision;
-  private final ElevatorSubsystem elevatorSubsystem;
 
   // Built once: the scheduler runs a subsystem's periodic() every loop on its own.
 
@@ -107,11 +100,6 @@ public class RobotContainer {
                 new ModuleIOTalonFX(TunerConstants.BackRight),
                 (pose) -> {});
         vision = new Vision(drive, createRealCameras());
-        elevatorSubsystem =
-            new ElevatorSubsystem(
-                ElevatorConstants.ENABLED_ON_REAL_ROBOT
-                    ? new ElevatorIOTalonFX()
-                    : new ElevatorIO() {});
         break;
 
       case SIM:
@@ -126,8 +114,6 @@ public class RobotContainer {
                 (pose) -> {});
         vision = new Vision(drive, createSimCameras(drive));
         drive.setPose(Constants.FieldCoordinates.SIM_START_POSE);
-        elevatorSubsystem =
-            new ElevatorSubsystem(new ElevatorIOSimPhysics(SIM_ELEVATOR_START_HEIGHT_METERS));
         DriverStation.silenceJoystickConnectionWarning(true);
         break;
 
@@ -142,7 +128,6 @@ public class RobotContainer {
                 new ModuleIO() {},
                 (pose) -> {});
         vision = new Vision(drive);
-        elevatorSubsystem = new ElevatorSubsystem(new ElevatorIO() {});
 
         break;
     }
@@ -159,28 +144,6 @@ public class RobotContainer {
     // Set up auto routines with PathPlanner's auto chooser (using pre-made .auto files)
     autoChooser =
         new LoggedDashboardChooser<>("Auto/PathPlanner Auto", AutoBuilder.buildAutoChooser());
-    autoChooser.addOption("Elevator Demo", ElevatorCommands.demoCycle(elevatorSubsystem));
-
-    // COMMENTED OUT - using PathPlanner pre-made autos instead of DynamicAutoBuilder
-    // multiStepAutoChooser =
-    //     new MultiStepAutoChooser(
-    //         intakeSubsystem,
-    //         drive,
-    //         climberSubsystem,
-    //         hoodSubsystem,
-    //         shooterSubsystem,
-    //         turretSubsystem,
-    //         hopperFloorSubsystem,
-    //         robotPose,
-    //         chassisSpeeds);
-
-    // Set up SysId routines
-    // autoChooser.addOption(
-    // "Drive Wheel Radius Characterization",
-    // DriveCommands.wheelRadiusCharacterization(drive));
-    // autoChooser.addOption(
-    // "Drive Simple FF Characterization",
-    // DriveCommands.feedforwardCharacterization(drive));
   }
 
   /** Builds one real PhotonVision camera for each camera listed in the config file. */
@@ -303,7 +266,6 @@ public class RobotContainer {
   }
 
   public void configureCompCodriverButtonBindings() {
-    // TODO actually call this method
     if (DriverStation.isJoystickConnected(1)) {
       if (mode == Constants.Mode.SIM && System.getProperty("os.name").contains("Mac")) {
         controller_two = new CommandSimMacXboxController(1);
@@ -327,77 +289,22 @@ public class RobotContainer {
       }
 
       // TODO: drivetrain sysid buttons -- uncomment for use
-      controller_two.a().whileTrue(drive.sysIdDynamic(SysIdRoutine.Direction.kForward));
-      controller_two.b().whileTrue(drive.sysIdDynamic(SysIdRoutine.Direction.kReverse));
-      controller_two.x().whileTrue(drive.sysIdQuasistatic(SysIdRoutine.Direction.kForward));
-      controller_two.y().whileTrue(drive.sysIdQuasistatic(SysIdRoutine.Direction.kReverse));
+      // controller_two.a().whileTrue(drive.sysIdDynamic(SysIdRoutine.Direction.kForward));
+      // controller_two.b().whileTrue(drive.sysIdDynamic(SysIdRoutine.Direction.kReverse));
+      // controller_two.x().whileTrue(drive.sysIdQuasistatic(SysIdRoutine.Direction.kForward));
+      // controller_two.y().whileTrue(drive.sysIdQuasistatic(SysIdRoutine.Direction.kReverse));
     }
-  }
-
-  /** Elevator controls: codriver D-pad picks a height and Back homes; arrow keys in the sim. */
-  public void configureElevatorBindings() {
-    if (mode == Constants.Mode.SIM) {
-      configureElevatorSimKeys();
-    }
-    if (controller_two == null) {
-      return;
-    }
-    controller_two.back().onTrue(ElevatorCommands.home(elevatorSubsystem));
-    controller_two
-        .povDown()
-        .onTrue(ElevatorCommands.goTo(elevatorSubsystem, ElevatorConstants.STOW_HEIGHT_METERS));
-    controller_two
-        .povLeft()
-        .onTrue(ElevatorCommands.goTo(elevatorSubsystem, ElevatorConstants.LOW_HEIGHT_METERS));
-    controller_two
-        .povRight()
-        .onTrue(ElevatorCommands.goTo(elevatorSubsystem, ElevatorConstants.MID_HEIGHT_METERS));
-    controller_two
-        .povUp()
-        .onTrue(ElevatorCommands.goTo(elevatorSubsystem, ElevatorConstants.HIGH_HEIGHT_METERS));
-  }
-
-  /**
-   * Simulator only: arrow keys pick a height like the D-pad, and Home (Fn+Left on a Mac) homes.
-   * simgui-ds.json puts Keyboard 2 on joystick 2: arrows are axes 0 and 1, Home is button 2.
-   */
-  private void configureElevatorSimKeys() {
-    CommandGenericHID keyboard = new CommandGenericHID(SIM_ELEVATOR_KEYBOARD_PORT);
-    keyboard.button(2).onTrue(ElevatorCommands.home(elevatorSubsystem));
-    keyboard
-        .axisGreaterThan(1, ARROW_KEY_PRESSED)
-        .onTrue(ElevatorCommands.goTo(elevatorSubsystem, ElevatorConstants.STOW_HEIGHT_METERS));
-    keyboard
-        .axisLessThan(0, -ARROW_KEY_PRESSED)
-        .onTrue(ElevatorCommands.goTo(elevatorSubsystem, ElevatorConstants.LOW_HEIGHT_METERS));
-    keyboard
-        .axisGreaterThan(0, ARROW_KEY_PRESSED)
-        .onTrue(ElevatorCommands.goTo(elevatorSubsystem, ElevatorConstants.MID_HEIGHT_METERS));
-    keyboard
-        .axisLessThan(1, -ARROW_KEY_PRESSED)
-        .onTrue(ElevatorCommands.goTo(elevatorSubsystem, ElevatorConstants.HIGH_HEIGHT_METERS));
   }
 
   public Command getAutonomousCommand() {
     // Using PathPlanner pre-made autos
     Command selected = autoChooser.get();
     return selected != null ? selected : Commands.none();
-
-    // COMMENTED OUT - using PathPlanner pre-made autos instead of DynamicAutoBuilder
-    // try {
-    //   return multiStepAutoChooser.getAutonomousCommand();
-    // } catch (Exception ioe) {
-    //   System.out.println("bad io error");
-    // return Commands.none();
-    // }
   }
 
   public Optional<Pose2d> getAutoStartPose() {
     // TODO: Implement start pose extraction from PathPlanner auto if needed
     return Optional.empty();
-
-    // COMMENTED OUT - using PathPlanner pre-made autos instead of DynamicAutoBuilder
-    // return multiStepAutoChooser.getAutoStartPose();
   }
 
   public Drive getDriveSubsystem() {
@@ -440,7 +347,6 @@ public class RobotContainer {
     CommandScheduler.getInstance().getActiveButtonLoop().clear();
     configureCompDriverButtonBindings();
     configureCompCodriverButtonBindings();
-    configureElevatorBindings();
     // configureDriverButtonBindings();
     // configureCodriverButtonBindings();
   }
@@ -471,12 +377,6 @@ public class RobotContainer {
 
   public void periodic() {
     robotContainerLogs();
-
-    // multiStepAutoChooser.updateChooserOptions();
-
-    // Print path name to console me thinks
-    // String selectedPathName = multiStepAutoChooser.getSelectedPathName();
-    // System.out.flush(); // Ensure output appears immediately
   }
 
   public void robotContainerLogs() {
