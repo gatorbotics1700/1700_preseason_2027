@@ -23,7 +23,6 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
-import edu.wpi.first.wpilibj2.command.button.CommandGenericHID;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
@@ -58,12 +57,6 @@ public class RobotContainer {
   // Controllers
   private CommandXboxController controller = null; // port 0
   private CommandXboxController controller_two = null; // port 1
-  // Simulator only: Keyboard 2 in the Sim GUI drives the elevator.
-  private static final int SIM_ELEVATOR_KEYBOARD_PORT = 2;
-  // The sim carriage boots a little up, so it starts un-homed like a real robot would.
-  private static final double SIM_ELEVATOR_START_HEIGHT_METERS = 0.05;
-  // An arrow key moves its keyboard axis all the way to -1 or 1; past half counts as pressed.
-  private static final double ARROW_KEY_PRESSED = 0.5;
 
   // Dashboard inputs
   // private final MultiStepAutoChooser multiStepAutoChooser; // COMMENTED OUT - using PathPlanner
